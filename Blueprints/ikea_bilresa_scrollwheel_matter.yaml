@@ -435,8 +435,8 @@ actions:
             'c3': c3_triple_press_action}.get(source_channel, []) | count > 0 }}
       use_single_press_action: >-
         {{ event_type == 'press'
-           or (event_type == 'double_press' and not has_custom_double_press)
-           or (event_type == 'triple_press' and not has_custom_triple_press) }}
+           or (event_type == 'double_press' and not (has_custom_double_press | bool))
+           or (event_type == 'triple_press' and not (has_custom_triple_press | bool)) }}
       press_control_method: >-
         {{ 'HA light.toggle' if
            selected_single_press_mode == 'ha_toggle' and
@@ -618,7 +618,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ use_single_press_action }}
+                      {{ use_single_press_action | bool }}
                 sequence:
                   - choose:
                       - conditions:
@@ -668,7 +668,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type == 'double_press' and has_custom_double_press }}
+                      {{ event_type == 'double_press' and (has_custom_double_press | bool) }}
                 sequence:
                   - choose:
                       - conditions:
@@ -687,7 +687,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type == 'triple_press' and has_custom_triple_press }}
+                      {{ event_type == 'triple_press' and (has_custom_triple_press | bool) }}
                 sequence:
                   - choose:
                       - conditions:
