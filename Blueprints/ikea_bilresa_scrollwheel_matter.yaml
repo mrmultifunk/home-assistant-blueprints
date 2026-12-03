@@ -1,0 +1,412 @@
+# IKEA BILRESA E2490 scroll wheel — Matter/Thread -> Zigbee2MQTT
+# Version: 1.0.0
+blueprint:
+  name: "IKEA BILRESA · Matter-rullehjul → Zigbee2MQTT v1.0.0"
+  description: |-
+    **IKEA BILRESA (E2490) · Matter over Thread · v1.0.0**
+
+    Brug BILRESA-rullehjulet til at øge eller sænke lysstyrken via Zigbee2MQTT's \`brightness_move\`. Hjultryk kan tænde/slukke lyset eller udføre egne Home Assistant-handlinger.
+
+    ### Enkel opsætning
+
+    **Én automation pr. kanal:** BILRESA har tre kanaler. Vælg de tre Matter-hændelsesentiteter (med uret, mod uret, hjultryk) for den kanal, du vil konfigurere. Lav endnu en automation fra samme blueprint for kanal 2 eller 3.
+
+    | Kanal | Scroll med uret | Scroll mod uret | Tryk på hjulet |
+    |---|---|---|---|
+    | 1 | Button (1) | Button (2) | Button (3) |
+    | 2 | Button (4) | Button (5) | Button (6) |
+    | 3 | Button (7) | Button (8) | Button (9) |
+
+    Matter-hændelsesentiteterne kan være deaktiveret i Home Assistant. Aktivér dem på BILRESA-enhedens entitetsside, hvis de ikke kan vælges. Hvis retningen er omvendt, kan de to scroll-entiteter byttes rundt.
+
+    ### Sådan fungerer scroll med Zigbee2MQTT
+
+    Almindelig Matter-tilslutning i Home Assistant rapporterer typisk scroll som **afsluttede grupper af hjulhak** (\`multi_press_1\` ... \`multi_press_8\`), ikke kontinuerligt mens du drejer. Blueprintet sender \`brightness_move\`, venter en kort tid proportionalt med antal hjulhak og sender altid \`brightness_move: 0\` ved normal afslutning.
+
+    **Bemærk:** Dette er ikke ægte realtime-dæmpning. Den almindelige Matter-integration kan have forsinkelse, og meget hurtige rotationer på mere end otte hak kan blive overset. Dæmpningshastighed og varighed pr. hak kan justeres. En ekstern Matter-integration til løbende scroll-hændelser kræver en anden hændelsesmodel.
+
+    ### Lys og MQTT
+
+    Vælg ét eller flere **MQTT-lys** under mål. Blueprintet gætter Zigbee2MQTT's \`friendly_name\` ud fra Home Assistant-entitets-ID'et, så \`light.stue_spots\` bliver til \`zigbee2mqtt/stue_spots/set\`.
+
+    Hvis gættet ikke stemmer, angiv de korrekte friendly names eller fulde MQTT-topics under den avancerede indstilling. Manuelle mål **erstatter** entitetsvalget. Du kan vælge en Zigbee2MQTT-gruppe eller flere individuelle lys. Undgå at styre samme lampe både via gruppen og separat.
+
+    Hjultryk er som standard **tænd/sluk** på de samme MQTT-mål. Du kan vælge brugerdefineret handling eller deaktivere enkelttryk. Dobbelttryk, trippeltryk, langt tryk og slip har hver deres valgfrie handling.
+
+    **Sikkerhed:** MQTT-kommandoer sendes uden retain. Pulsevarigheden begrænses, og stop sendes efter hver puls. Hvis Home Assistant genstarter midt i en puls, kan stopkommandoen dog udeblive, og lampen kan fortsætte til sin lysstyrkegrænse.
+
+    [IKEA BILRESA](https://www.ikea.com/dk/da/) · [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
+
+  author: "mrmultifunk"
+  domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
+
+  input:
+    remote:
+      name: "1 · BILRESA · Matter-hændelser"
+      icon: mdi:gesture-tap
+      description: "Vælg de tre event-entiteter, som tilhører SAMME kanal (1, 2 eller 3)."
+      input:
+        wheel_clockwise:
+          name: "Scroll med uret · øg lysstyrken"
+          description: "Matter Button (1), (4) eller (7)."
+          selector:
+            entity:
+              filter:
+                - domain: event
+                  integration: matter
+
+        wheel_counterclockwise:
+          name: "Scroll mod uret · sænk lysstyrken"
+          description: "Matter Button (2), (5) eller (8)."
+          selector:
+            entity:
+              filter:
+                - domain: event
+                  integration: matter
+
+        wheel_press:
+          name: "Tryk på rullehjulet"
+          description: "Matter Button (3), (6) eller (9), fra samme kanal som de to scroll-entiteter."
+          selector:
+            entity:
+              filter:
+                - domain: event
+                  integration: matter
+
+    light_targets:
+      name: "2 · Lys og Zigbee2MQTT"
+      icon: mdi:lightbulb-multiple-outline
+      description: "Vælg de lys, kanalen skal styre. Brug kun manuel MQTT-indtastning, hvis det beregnede topic er forkert."
+      input:
+        target_lights:
+          name: "Lys (vælg flere)"
+          description: "MQTT-lys eller Zigbee2MQTT-grupper. Topic gættes fra entitets-ID."
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: light
+                  integration: mqtt
+
+        target_manual_topics:
+          name: "Manuelle MQTT-topics (valgfrit)"
+          description: >-
+            Bruges i stedet for valgte lys, hvis udfyldt. Ét friendly name
+            eller fuldt MQTT-topic pr. linje, f.eks. stue_spots eller
+            zigbee2mqtt/stue_spots/set. Tomme linjer og # kommentarer ignoreres.
+          default: ""
+          selector:
+            text:
+              multiline: true
+
+    wheel_settings:
+      name: "3 · Dæmpning med rullehjulet"
+      icon: mdi:rotate-3d-variant
+      description: "Rullehjulet bruger en kort brightness_move-impuls for hvert modtaget antal hjulhak."
+      input:
+        brightness_speed:
+          name: "Dæmpningshastighed (enheder/sekund)"
+          description: "Zigbee2MQTT brightness_move-hastighed. 100 er et passende startpunkt."
+          default: 100
+          selector:
+            number:
+              min: 20
+              max: 250
+              step: 10
+              mode: slider
+
+        milliseconds_per_notch:
+          name: "Varighed pr. hjulhak (ms)"
+          description: "80 ms ved hastighed 100 svarer omtrent til 8/254 lysstyrkeenheder pr. hak."
+          default: 80
+          selector:
+            number:
+              min: 30
+              max: 200
+              step: 10
+              mode: slider
+              unit_of_measurement: ms
+
+        max_pulse_ms:
+          name: "Maksimal varighed pr. scroll-hændelse (ms)"
+          description: "Sikkerhedsbegrænsning for én scrollbevægelse. Standard 1200 ms."
+          default: 1200
+          selector:
+            number:
+              min: 200
+              max: 2000
+              step: 100
+              mode: slider
+              unit_of_measurement: ms
+
+    press_settings:
+      name: "4 · Tryk på rullehjulet"
+      icon: mdi:gesture-tap-button
+      description: "Vælg enkelttryk og eventuelle egne handlinger for dobbelttryk, langt tryk og slip."
+      collapsed: true
+      input:
+        single_press_mode:
+          name: "Enkelttryk · Funktion"
+          default: toggle
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: "Tænd/sluk de valgte Zigbee2MQTT-lys"
+                  value: toggle
+                - label: "Brug egen handling (nedenfor)"
+                  value: custom
+                - label: "Ingen handling"
+                  value: none
+
+        single_press_action:
+          name: "Egen handling · Enkelttryk"
+          default: []
+          selector:
+            action: {}
+
+        double_press_action:
+          name: "Egen handling · Dobbelttryk"
+          default: []
+          selector:
+            action: {}
+
+        triple_press_action:
+          name: "Egen handling · Trippeltryk"
+          default: []
+          selector:
+            action: {}
+
+        long_press_action:
+          name: "Egen handling · Langt tryk"
+          default: []
+          selector:
+            action: {}
+
+        long_release_action:
+          name: "Egen handling · Slip efter langt tryk"
+          default: []
+          selector:
+            action: {}
+
+    advanced_settings:
+      name: "Avanceret · MQTT og diagnose"
+      icon: mdi:cog-outline
+      description: "Kun nødvendigt ved et ændret Zigbee2MQTT base topic eller fejlfinding."
+      collapsed: true
+      input:
+        mqtt_base_topic:
+          name: "Zigbee2MQTT base topic"
+          default: zigbee2mqtt
+          selector:
+            text: {}
+
+        debug_topics:
+          name: "Vis MQTT-kommando og antal hjulhak (diagnose)"
+          description: "Opdaterer en Home Assistant-notifikation ved scroll. Slå fra efter test."
+          default: false
+          selector:
+            boolean: {}
+
+variables:
+  target_lights: !input target_lights
+  target_manual_topics: !input target_manual_topics
+  mqtt_base_topic: !input mqtt_base_topic
+  brightness_speed: !input brightness_speed
+  milliseconds_per_notch: !input milliseconds_per_notch
+  max_pulse_ms: !input max_pulse_ms
+  debug_topics: !input debug_topics
+  single_press_mode: !input single_press_mode
+  selected_clockwise_event: !input wheel_clockwise
+
+mode: queued
+max: 25
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input wheel_clockwise
+    to: ~
+    id: clockwise
+
+  - trigger: state
+    entity_id: !input wheel_counterclockwise
+    to: ~
+    id: counterclockwise
+
+  - trigger: state
+    entity_id: !input wheel_press
+    to: ~
+    id: press
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.to_state is not none
+         and trigger.from_state is not none
+         and trigger.from_state.state not in ['unknown', 'unavailable']
+         and trigger.to_state.attributes.get('event_type', '') != '' }}
+
+actions:
+  - variables:
+      blueprint_version: "1.0.0"
+      event_type: "{{ trigger.to_state.attributes.get('event_type', '') }}"
+      remote_event_entity: "{{ trigger.entity_id }}"
+      raw_matter_count: "{{ trigger.to_state.attributes.get('totalNumberOfPressesCounted') }}"
+  - variables:
+      # Matter event_type may be multi_press_1...8, or a generic complete event.
+      event_count: >-
+        {% set suffix = event_type.rsplit('_', 1)[-1] | int(0) -%}
+        {% set value = raw_matter_count | int(suffix if suffix > 0 else 1) -%}
+        {{ [[value, 1] | max, 18] | min }}
+      is_scroll_event: >-
+        {{ event_type == 'multi_press_complete'
+           or (event_type.startswith('multi_press_')
+               and (event_type.rsplit('_', 1)[-1] | int(0)) > 0) }}
+      mqtt_command_topics: >-
+        {% set ns = namespace(topics=[], names=[]) -%}
+        {% set base = mqtt_base_topic | trim | trim('/') -%}
+        {% if target_manual_topics | trim != '' -%}
+          {% for line in target_manual_topics.splitlines() -%}
+            {% set name = line | trim -%}
+            {% if name != '' and not name.startswith('#') -%}
+              {% set ns.names = ns.names + [name] -%}
+            {% endif -%}
+          {% endfor -%}
+        {% else -%}
+          {% for ent in target_lights -%}
+            {% if ent.startswith('light.') -%}
+              {% set ns.names = ns.names + [ent.split('.', 1)[1]] -%}
+            {% endif -%}
+          {% endfor -%}
+        {% endif -%}
+        {% for name in ns.names -%}
+          {% if name.endswith('/set') and '/' in name -%}
+            {% set topic = name -%}
+          {% elif base != '' -%}
+            {% set topic = base ~ '/' ~ name ~ '/set' -%}
+          {% else -%}
+            {% set topic = '' -%}
+          {% endif -%}
+          {% if topic != '' and topic not in ns.topics -%}
+            {% set ns.topics = ns.topics + [topic] -%}
+          {% endif -%}
+        {% endfor -%}
+        {{ ns.topics }}
+
+  - choose:
+      # Native Matter scroll reports completed batches. Use bounded MOVE/STOP
+      # pulses proportional to the counted wheel notches. Never retain MQTT.
+      - conditions:
+          - condition: template
+            value_template: >-
+              {{ trigger.id in ['clockwise', 'counterclockwise']
+                 and is_scroll_event }}
+        sequence:
+          - if:
+              - condition: template
+                value_template: "{{ mqtt_command_topics | count == 0 }}"
+            then:
+              - stop: >-
+                  BILRESA mangler et Zigbee2MQTT-lysmål.
+                  Vælg MQTT-lysentiteter eller angiv et manuelt topic.
+          - variables:
+              move_direction: "{{ 1 if trigger.id == 'clockwise' else -1 }}"
+              move_duration_ms: >-
+                {{ [((event_count | int) * (milliseconds_per_notch | int)),
+                    (max_pulse_ms | int)] | min }}
+          - if:
+              - condition: template
+                value_template: "{{ debug_topics }}"
+            then:
+              - action: persistent_notification.create
+                data:
+                  notification_id: "bilresa_z2m_{{ selected_clockwise_event | replace('.', '_') }}"
+                  title: "BILRESA · MQTT-diagnose"
+                  message: >-
+                    **Retning:** {{ 'Øg' if move_direction | int > 0 else 'Sænk' }}
+
+                    **Matter event:** {{ event_type }}
+
+                    **Antal hjulhak:** {{ event_count }}
+
+                    **Impuls:** {{ move_duration_ms }} ms
+
+                    **MQTT-topics:** {{ mqtt_command_topics | join(', ') }}
+          - repeat:
+              for_each: "{{ mqtt_command_topics }}"
+              sequence:
+                - action: mqtt.publish
+                  data:
+                    topic: "{{ repeat.item }}"
+                    payload: >-
+                      {{ {'brightness_move': (move_direction | int) *
+                         (brightness_speed | int)} | to_json }}
+                    retain: false
+          - delay:
+              milliseconds: "{{ move_duration_ms | int }}"
+          - repeat:
+              for_each: "{{ mqtt_command_topics }}"
+              sequence:
+                - action: mqtt.publish
+                  data:
+                    topic: "{{ repeat.item }}"
+                    payload: '{"brightness_move": 0}'
+                    retain: false
+
+      # The physical click is independent of the scrolling endpoints.
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.id == 'press' }}"
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ event_type in ['multi_press_1', 'single_press']
+                         or (event_type == 'multi_press_complete' and event_count | int == 1) }}
+                sequence:
+                  - choose:
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ single_press_mode == 'toggle' }}"
+                        sequence:
+                          - repeat:
+                              for_each: "{{ mqtt_command_topics }}"
+                              sequence:
+                                - action: mqtt.publish
+                                  data:
+                                    topic: "{{ repeat.item }}"
+                                    payload: '{"state": "TOGGLE"}'
+                                    retain: false
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ single_press_mode == 'custom' }}"
+                        sequence: !input single_press_action
+
+              - conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ event_type in ['multi_press_2', 'double_press']
+                         or (event_type == 'multi_press_complete' and event_count | int == 2) }}
+                sequence: !input double_press_action
+
+              - conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ event_type in ['multi_press_3', 'triple_press']
+                         or (event_type == 'multi_press_complete' and event_count | int == 3) }}
+                sequence: !input triple_press_action
+
+              - conditions:
+                  - condition: template
+                    value_template: "{{ event_type == 'long_press' }}"
+                sequence: !input long_press_action
+
+              - conditions:
+                  - condition: template
+                    value_template: "{{ event_type == 'long_release' }}"
+                sequence: !input long_release_action
