@@ -1,9 +1,9 @@
 # IKEA BILRESA E2490 scroll wheel — Matter/Thread → Zigbee2MQTT
-# Version: 3.2.0
+# Version: 3.3.0
 blueprint:
-  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v3.2.0"
+  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v3.3.0"
   description: |-
-    **IKEA BILRESA · Matter over Thread · v3.2.0**
+    **IKEA BILRESA · Matter over Thread · v3.3.0**
 
     **Én BILRESA = én automation.** Dette blueprint bruger den nye HACS-integration IKEA BILRESA (Vituhlos). Hver af de tre kanaler har sin egen hændelsesentitet og sine egne Zigbee2MQTT-lysmål.
 
@@ -13,11 +13,11 @@ blueprint:
 
     **Lys:** Hver kanal kan styre flere MQTT-lys eller en Zigbee2MQTT-gruppe. Manuelt indtastede topics erstatter de valgte lys på den kanal.
 
-    **Tryk:** Enkelttryk toggler som standard kanalens lys. Tryk kører parallelt med dæmpningen og skal ikke vente på scroll. Vigtigt: Integrationsversion 0.6.1 udsender først den almindelige press-hændelse efter genkendelse af enkelt-/dobbelt-/trippeltryk. En hurtigere short_release-hændelse findes først i en nyere udviklingsudgave, så det tidligere valgfelt 'Hurtigt enkelttryk' er fjernet, indtil det kan understøttes pålideligt.
+    **Tryk:** Enkelttryk kan tænde/slukke via Home Assistants light.toggle (anbefalet til MQTT-lysentiteter) eller via en direkte Zigbee2MQTT TOGGLE-kommando. Den direkte MQTT-funktion er bevaret, så eksisterende automationer ikke ændrer adfærd uden dit valg. Tryk kører parallelt med dæmpningen. Integrationens normale press-hændelse kommer dog først, efter at den har afgjort enkelt-/dobbelt-/trippeltryk.
 
     **Opgradering fra v2:** Vælg de tre nye hændelsesentiteter. Tidligere valgte lysmål og trykhandlinger beholder deres inputnavne.
 
-    **Diagnose:** Slå Vis scroll og tryk til under Generelle indstillinger. Så vises de faktisk modtagne press-/scroll-hændelser med tilhørende MQTT-mål. Et tryk, som ikke vises i diagnosen, er endnu ikke nået fra Matter-integrationen til blueprintet.
+    **Diagnose:** Slå Vis scroll og tryk til under Generelle indstillinger. Notifikationen viser modtagne press-/scroll-hændelser, den valgte tænd/sluk-metode samt MQTT-mål. En notifikation bekræfter en modtaget hændelse, ikke at lyset har udført kommandoen.
 
     **Sikkerhed:** MQTT-kommandoer sendes uden retain. Kun den nyeste scrollhændelse på samme kanal kan sende automatisk stop. En genstart af Home Assistant midt i en impuls kan stadig forhindre stopkommandoen i at blive sendt.
   author: "mrmultifunk"
@@ -67,12 +67,18 @@ blueprint:
 
         single_press_mode:
           name: "Tryk · Enkelttryk"
-          default: toggle
+          description: >-
+            Home Assistant anbefales til valgte lysentiteter og sender
+            normal tænd/sluk. Ved kun manuelle MQTT-topics bruges direkte
+            Zigbee2MQTT TOGGLE. Eksisterende valg af TOGGLE bevares.
+          default: ha_toggle
           selector:
             select:
               mode: dropdown
               options:
-                - label: "Tænd/sluk kanalens Zigbee2MQTT-lys"
+                - label: "Tænd/sluk via Home Assistant (anbefalet)"
+                  value: ha_toggle
+                - label: "Tænd/sluk via Zigbee2MQTT TOGGLE (tidligere)"
                   value: toggle
                 - label: "Brug egen handling (nedenfor)"
                   value: custom
@@ -151,12 +157,18 @@ blueprint:
 
         channel2_single_press_mode:
           name: "Tryk · Enkelttryk"
-          default: toggle
+          description: >-
+            Home Assistant anbefales til valgte lysentiteter og sender
+            normal tænd/sluk. Ved kun manuelle MQTT-topics bruges direkte
+            Zigbee2MQTT TOGGLE. Eksisterende valg af TOGGLE bevares.
+          default: ha_toggle
           selector:
             select:
               mode: dropdown
               options:
-                - label: "Tænd/sluk kanalens Zigbee2MQTT-lys"
+                - label: "Tænd/sluk via Home Assistant (anbefalet)"
+                  value: ha_toggle
+                - label: "Tænd/sluk via Zigbee2MQTT TOGGLE (tidligere)"
                   value: toggle
                 - label: "Brug egen handling (nedenfor)"
                   value: custom
@@ -235,12 +247,18 @@ blueprint:
 
         channel3_single_press_mode:
           name: "Tryk · Enkelttryk"
-          default: toggle
+          description: >-
+            Home Assistant anbefales til valgte lysentiteter og sender
+            normal tænd/sluk. Ved kun manuelle MQTT-topics bruges direkte
+            Zigbee2MQTT TOGGLE. Eksisterende valg af TOGGLE bevares.
+          default: ha_toggle
           selector:
             select:
               mode: dropdown
               options:
-                - label: "Tænd/sluk kanalens Zigbee2MQTT-lys"
+                - label: "Tænd/sluk via Home Assistant (anbefalet)"
+                  value: ha_toggle
+                - label: "Tænd/sluk via Zigbee2MQTT TOGGLE (tidligere)"
                   value: toggle
                 - label: "Brug egen handling (nedenfor)"
                   value: custom
@@ -380,7 +398,7 @@ conditions:
 
 actions:
   - variables:
-      blueprint_version: "3.2.0"
+      blueprint_version: "3.3.0"
       source_channel: "{{ trigger.id }}"
       event_type: "{{ trigger.to_state.attributes.get('event_type', '') }}"
       remote_event_entity: "{{ trigger.entity_id }}"
@@ -391,6 +409,27 @@ actions:
       selected_single_press_mode: >-
         {{ {'c1': c1_press_mode, 'c2': c2_press_mode,
             'c3': c3_press_mode}.get(source_channel, 'none') }}
+      selected_ha_lights: >-
+        {{ {'c1': c1_lights, 'c2': c2_lights,
+            'c3': c3_lights}.get(source_channel, []) }}
+      selected_manual_topics: >-
+        {{ {'c1': c1_manual_topics, 'c2': c2_manual_topics,
+            'c3': c3_manual_topics}.get(source_channel, '') }}
+      press_control_method: >-
+        {{ 'HA light.toggle' if
+           selected_single_press_mode == 'ha_toggle' and
+           (selected_ha_lights | count > 0) and
+           selected_manual_topics | trim == ''
+           else 'MQTT TOGGLE' if selected_single_press_mode in ['ha_toggle', 'toggle']
+           else 'Egen handling' if selected_single_press_mode == 'custom'
+           else 'Ingen' }}
+      recent_scroll: >-
+        {% set old = trigger.from_state -%}
+        {% set now_ts = as_timestamp(trigger.to_state.state, 0) -%}
+        {% set old_ts = as_timestamp(old.state, 0) if old is not none else 0 -%}
+        {{ old is not none and
+           old.attributes.get('event_type', '') in ['rotate_up', 'rotate_down'] and
+           now_ts >= old_ts and (now_ts - old_ts) * 1000 <= max_pulse_ms | int }}
       mqtt_command_topics: >-
         {% set config = {
           'c1': {'lights': c1_lights, 'manual': c1_manual_topics},
@@ -521,19 +560,32 @@ actions:
 
                     **Enkelttryk-funktion:** {{ selected_single_press_mode }}
 
+                    **Tænd/sluk-metode:** {{ press_control_method }}
+
+                    **Seneste event før tryk:** {{ trigger.from_state.attributes.get('event_type', '-') if trigger.from_state else '-' }}
+
+                    **Dæmpning netop aktiv:** {{ recent_scroll }}
+
                     **Antal lysmål:** {{ mqtt_command_topics | count }}
 
                     **MQTT-topics:** {{ mqtt_command_topics | join(', ') if mqtt_command_topics | count > 0 else 'Ingen' }}
 
                     **Bemærk:** press bliver sendt af den stabile BILRESA-integration efter trykgenkendelsen.
-          - repeat:
-              for_each: "{{ mqtt_command_topics }}"
-              sequence:
-                - action: mqtt.publish
-                  data:
-                    topic: "{{ repeat.item }}"
-                    payload: '{"brightness_move": 0}'
-                    retain: false
+          # A scroll run deliberately skips its stop when ANY new event
+          # arrives. Only send stop here if this click actually follows
+          # recent wheel rotation; otherwise do not flood the Zigbee group.
+          - if:
+              - condition: template
+                value_template: "{{ recent_scroll }}"
+            then:
+              - repeat:
+                  for_each: "{{ mqtt_command_topics }}"
+                  sequence:
+                    - action: mqtt.publish
+                      data:
+                        topic: "{{ repeat.item }}"
+                        payload: '{"brightness_move": 0}'
+                        retain: false
           - choose:
               - conditions:
                   - condition: template
@@ -543,7 +595,21 @@ actions:
                   - choose:
                       - conditions:
                           - condition: template
-                            value_template: "{{ selected_single_press_mode == 'toggle' }}"
+                            value_template: >-
+                              {{ selected_single_press_mode == 'ha_toggle' and
+                                 selected_ha_lights | count > 0 and
+                                 selected_manual_topics | trim == '' }}
+                        sequence:
+                          - action: light.toggle
+                            target:
+                              entity_id: "{{ selected_ha_lights }}"
+                      - conditions:
+                          - condition: template
+                            value_template: >-
+                              {{ selected_single_press_mode == 'toggle'
+                                 or (selected_single_press_mode == 'ha_toggle' and
+                                     (selected_ha_lights | count == 0
+                                      or selected_manual_topics | trim != '')) }}
                         sequence:
                           - repeat:
                               for_each: "{{ mqtt_command_topics }}"
