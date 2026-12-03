@@ -564,7 +564,7 @@ actions:
 
                     **Seneste event før tryk:** {{ trigger.from_state.attributes.get('event_type', '-') if trigger.from_state else '-' }}
 
-                    **Dæmpning netop aktiv:** {{ recent_scroll }}
+                    **Scroll lige før tryk:** {{ recent_scroll }}
 
                     **Antal lysmål:** {{ mqtt_command_topics | count }}
 
