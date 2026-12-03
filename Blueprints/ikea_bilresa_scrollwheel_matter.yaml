@@ -3,40 +3,29 @@
 blueprint:
   name: "IKEA BILRESA · Matter-rullehjul → Zigbee2MQTT v1.0.0"
   description: |-
-    **IKEA BILRESA (E2490) · Matter over Thread · v1.0.0**
+    **IKEA BILRESA · Matter/Thread · v1.0.0**
 
-    Brug BILRESA-rullehjulet til at øge eller sænke lysstyrken via Zigbee2MQTT's \`brightness_move\`. Hjultryk kan tænde/slukke lyset eller udføre egne Home Assistant-handlinger.
+    Brug rullehjulet til at øge eller sænke lysstyrken via Zigbee2MQTT `brightness_move`. Tryk på hjulet kan tænde/slukke lyset eller udføre egne Home Assistant-handlinger.
 
-    ### Enkel opsætning
+    **Én automation pr. kanal.** Vælg de tre Matter-hændelsesentiteter fra samme kanal. Gentag blueprintet for de øvrige kanaler, hvis du vil bruge dem.
 
-    **Én automation pr. kanal:** BILRESA har tre kanaler. Vælg de tre Matter-hændelsesentiteter (med uret, mod uret, hjultryk) for den kanal, du vil konfigurere. Lav endnu en automation fra samme blueprint for kanal 2 eller 3.
-
-    | Kanal | Scroll med uret | Scroll mod uret | Tryk på hjulet |
+    | Kanal | Med uret | Mod uret | Tryk |
     |---|---|---|---|
     | 1 | Button (1) | Button (2) | Button (3) |
     | 2 | Button (4) | Button (5) | Button (6) |
     | 3 | Button (7) | Button (8) | Button (9) |
 
-    Matter-hændelsesentiteterne kan være deaktiveret i Home Assistant. Aktivér dem på BILRESA-enhedens entitetsside, hvis de ikke kan vælges. Hvis retningen er omvendt, kan de to scroll-entiteter byttes rundt.
+    **Scroll:** Antal rapporterede hjulhak bestemmer varigheden af en kort `brightness_move`-impuls. Derefter sendes `brightness_move: 0` for at stoppe.
 
-    ### Sådan fungerer scroll med Zigbee2MQTT
+    **Matter-begrænsning:** Den almindelige Matter-integration rapporterer typisk scroll efter bevægelsen og kan miste hurtige rotationer over otte hak. Blueprintet kan derfor ikke give helt ægte realtime-dæmpning. Hvis retningen er omvendt, byttes scroll-entiteterne.
 
-    Almindelig Matter-tilslutning i Home Assistant rapporterer typisk scroll som **afsluttede grupper af hjulhak** (\`multi_press_1\` ... \`multi_press_8\`), ikke kontinuerligt mens du drejer. Blueprintet sender \`brightness_move\`, venter en kort tid proportionalt med antal hjulhak og sender altid \`brightness_move: 0\` ved normal afslutning.
+    **Lys:** Vælg et eller flere MQTT-lys, eller angiv manuelle Zigbee2MQTT friendly names/topics. Manuelle topics erstatter lysentiteterne. MQTT-topic gættes ud fra entitets-ID, hvilket ikke altid svarer til friendly name.
 
-    **Bemærk:** Dette er ikke ægte realtime-dæmpning. Den almindelige Matter-integration kan have forsinkelse, og meget hurtige rotationer på mere end otte hak kan blive overset. Dæmpningshastighed og varighed pr. hak kan justeres. En ekstern Matter-integration til løbende scroll-hændelser kræver en anden hændelsesmodel.
+    **Tryk:** Enkelttryk toggler som standard de valgte lys. Dobbelttryk, trippeltryk, langt tryk og slip kan tildeles egne handlinger.
 
-    ### Lys og MQTT
+    **Sikkerhed:** Kommandoer sendes uden MQTT retain, og en impuls er tidsbegrænset. Hvis Home Assistant genstarter midt i impulsen, kan stopkommandoen dog udeblive.
 
-    Vælg ét eller flere **MQTT-lys** under mål. Blueprintet gætter Zigbee2MQTT's \`friendly_name\` ud fra Home Assistant-entitets-ID'et, så \`light.stue_spots\` bliver til \`zigbee2mqtt/stue_spots/set\`.
-
-    Hvis gættet ikke stemmer, angiv de korrekte friendly names eller fulde MQTT-topics under den avancerede indstilling. Manuelle mål **erstatter** entitetsvalget. Du kan vælge en Zigbee2MQTT-gruppe eller flere individuelle lys. Undgå at styre samme lampe både via gruppen og separat.
-
-    Hjultryk er som standard **tænd/sluk** på de samme MQTT-mål. Du kan vælge brugerdefineret handling eller deaktivere enkelttryk. Dobbelttryk, trippeltryk, langt tryk og slip har hver deres valgfrie handling.
-
-    **Sikkerhed:** MQTT-kommandoer sendes uden retain. Pulsevarigheden begrænses, og stop sendes efter hver puls. Hvis Home Assistant genstarter midt i en puls, kan stopkommandoen dog udeblive, og lampen kan fortsætte til sin lysstyrkegrænse.
-
-    [IKEA BILRESA](https://www.ikea.com/dk/da/) · [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
-
+    **Tip:** Hvis hændelsesentiteterne ikke kan vælges, skal de muligvis aktiveres under Matter-enhedens entiteter.
   author: "mrmultifunk"
   domain: automation
   homeassistant:
