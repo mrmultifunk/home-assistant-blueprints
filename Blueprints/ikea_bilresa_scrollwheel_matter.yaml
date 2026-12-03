@@ -1,23 +1,23 @@
 # IKEA BILRESA E2490 scroll wheel — Matter/Thread → Zigbee2MQTT
-# Version: 3.0.0
+# Version: 3.1.0
 blueprint:
-  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v3.0.0"
+  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v3.1.0"
   description: |-
-    **IKEA BILRESA · Matter over Thread · v3.0.0**
+    **IKEA BILRESA · Matter over Thread · v3.1.0**
 
     **Én BILRESA = én automation.** Dette blueprint bruger den nye HACS-integration IKEA BILRESA (Vituhlos). Hver af de tre kanaler har sin egen hændelsesentitet og sine egne Zigbee2MQTT-lysmål.
 
     **Opsætning:** Genstart Home Assistant efter HACS-installationen, og tilføj IKEA BILRESA under Indstillinger → Enheder og tjenester. Vælg én event-entitet fra den nye integration under hver af de tre kanaler – ikke de ni gamle Matter Button-entiteter.
 
-    **Scroll:** rotate_up/rotate_down indeholder antallet af hjulhak (notches). Blueprintet udsender Zigbee2MQTT brightness_move i den tilsvarende retning, venter en kort tid proportionalt med antal hjulhak og sender så brightness_move: 0. Impulserne køres i rækkefølge. Der kan stadig være lidt forsinkelse fra fjernbetjeningens batching.
+    **Scroll:** rotate_up/rotate_down indeholder antal hjulhak. Blueprintet sender Zigbee2MQTT brightness_move med lavere standardhastighed og længere, glattere impulser. Flere scrollhændelser i træk forlænger bevægelsen uden mellemliggende stop. Når rullehjulet er stille, sendes brightness_move: 0. Dette er fortsat afhængigt af Matter-enhedens egen batching.
 
     **Lys:** Hver kanal kan styre flere MQTT-lys eller en Zigbee2MQTT-gruppe. Manuelt indtastede topics erstatter de valgte lys på den kanal.
 
-    **Tryk:** press toggler som standard kanalens lys. double_press, triple_press, hold og release kan have egne handlinger.
+    **Tryk:** press toggler som standard kanalens lys. Tryk køres nu parallelt med dæmpningen og skal ikke vente på scroll-impulser. Den normale enkelttryksgenkendelse venter stadig på, at integrationen afgør, om trykket er enkelt, dobbelt eller tredobbelt. Vil du have hurtigere respons, kan du slå 'Hurtigt enkelttryk' til pr. kanal. Det kræver integrationens short_release-bus-event; dobbelt-/trippeltryk kan i den tilstand udløse flere enkelttryk, så brug kun dette valg, når du ikke skal bruge flerdobbelte tryk på den kanal.
 
     **Opgradering fra v2:** Vælg de tre nye hændelsesentiteter. Tidligere valgte lysmål og trykhandlinger beholder deres inputnavne.
 
-    **Sikkerhed:** MQTT-kommandoer sendes uden retain. En genstart af Home Assistant midt i en impuls kan forhindre stopkommandoen i at blive sendt.
+    **Sikkerhed:** MQTT-kommandoer sendes uden retain. Kun den nyeste scrollhændelse på samme kanal kan sende automatisk stop. En genstart af Home Assistant midt i en impuls kan stadig forhindre stopkommandoen i at blive sendt.
   author: "mrmultifunk"
   domain: automation
   homeassistant:
@@ -76,6 +76,19 @@ blueprint:
                   value: custom
                 - label: "Ingen handling"
                   value: none
+
+        fast_single_press:
+          name: "Hurtigt enkelttryk (valgfrit)"
+          description: >-
+            Reagér ved første slip i stedet for at vente på den endelige
+            enkelt-/dobbelttryksgenkendelse. Kræver BILRESA-integrationens
+            short_release-event og tilgængeligt Matter device_id.
+            OBS: Et dobbelt-/trippeltryk kan udløse flere enkelttryk.
+            Brug kun dette, hvis flerdobbelttryk ikke er nødvendigt
+            på denne kanal. Standard er deaktiveret.
+          default: false
+          selector:
+            boolean: {}
 
         single_press_action:
           name: "Tryk · egen handling · Enkelttryk"
@@ -161,6 +174,19 @@ blueprint:
                 - label: "Ingen handling"
                   value: none
 
+        channel2_fast_single_press:
+          name: "Hurtigt enkelttryk (valgfrit)"
+          description: >-
+            Reagér ved første slip i stedet for at vente på den endelige
+            enkelt-/dobbelttryksgenkendelse. Kræver BILRESA-integrationens
+            short_release-event og tilgængeligt Matter device_id.
+            OBS: Et dobbelt-/trippeltryk kan udløse flere enkelttryk.
+            Brug kun dette, hvis flerdobbelttryk ikke er nødvendigt
+            på denne kanal. Standard er deaktiveret.
+          default: false
+          selector:
+            boolean: {}
+
         channel2_single_press_action:
           name: "Tryk · egen handling · Enkelttryk"
           description: "Bruges, hvis enkelttryk er indstillet til egen handling."
@@ -245,6 +271,19 @@ blueprint:
                 - label: "Ingen handling"
                   value: none
 
+        channel3_fast_single_press:
+          name: "Hurtigt enkelttryk (valgfrit)"
+          description: >-
+            Reagér ved første slip i stedet for at vente på den endelige
+            enkelt-/dobbelttryksgenkendelse. Kræver BILRESA-integrationens
+            short_release-event og tilgængeligt Matter device_id.
+            OBS: Et dobbelt-/trippeltryk kan udløse flere enkelttryk.
+            Brug kun dette, hvis flerdobbelttryk ikke er nødvendigt
+            på denne kanal. Standard er deaktiveret.
+          default: false
+          selector:
+            boolean: {}
+
         channel3_single_press_action:
           name: "Tryk · egen handling · Enkelttryk"
           description: "Bruges, hvis enkelttryk er indstillet til egen handling."
@@ -283,35 +322,35 @@ blueprint:
       input:
         brightness_speed:
           name: "Dæmpningshastighed (enheder/sekund)"
-          description: "Zigbee2MQTT brightness_move-hastighed. 100 er et passende startpunkt."
-          default: 100
+          description: "Lavere værdi giver roligere dæmpning. Standard 20 enheder/sekund."
+          default: 20
           selector:
             number:
-              min: 20
-              max: 250
-              step: 10
+              min: 5
+              max: 150
+              step: 5
               mode: slider
 
         milliseconds_per_notch:
           name: "Varighed pr. hjulhak (ms)"
-          description: "80 ms ved hastighed 100 svarer omtrent til 8/254 lysstyrkeenheder pr. hak."
-          default: 80
+          description: "Længere bevægelse pr. hjulhak giver en roligere overgang. 250 ms ved hastighed 20 svarer til ca. 5/254 lysstyrkeenheder pr. hak."
+          default: 250
           selector:
             number:
-              min: 30
-              max: 200
-              step: 10
+              min: 50
+              max: 600
+              step: 25
               mode: slider
               unit_of_measurement: ms
 
         max_pulse_ms:
           name: "Maksimal varighed pr. scroll-hændelse (ms)"
-          description: "Sikkerhedsbegrænsning for én scrollbevægelse. Standard 1200 ms."
-          default: 1200
+          description: "Sikkerhedsbegrænsning for én scrollbevægelse. Standard 1600 ms."
+          default: 1600
           selector:
             number:
               min: 200
-              max: 2000
+              max: 3000
               step: 100
               mode: slider
               unit_of_measurement: ms
@@ -333,12 +372,18 @@ variables:
   c1_lights: !input target_lights
   c1_manual_topics: !input target_manual_topics
   c1_press_mode: !input single_press_mode
+  c1_fast_press: !input fast_single_press
+  c1_event_entity: !input channel1_event
   c2_lights: !input channel2_target_lights
   c2_manual_topics: !input channel2_target_manual_topics
   c2_press_mode: !input channel2_single_press_mode
+  c2_fast_press: !input channel2_fast_single_press
+  c2_event_entity: !input channel2_event
   c3_lights: !input channel3_target_lights
   c3_manual_topics: !input channel3_target_manual_topics
   c3_press_mode: !input channel3_single_press_mode
+  c3_fast_press: !input channel3_fast_single_press
+  c3_event_entity: !input channel3_event
   brightness_speed: !input brightness_speed
   milliseconds_per_notch: !input milliseconds_per_notch
   max_pulse_ms: !input max_pulse_ms
@@ -346,9 +391,10 @@ variables:
   debug_topics: !input debug_topics
   selected_first_channel: !input channel1_event
 
-# Queue completed scroll pulses so prior stop commands cannot interrupt later movement.
-mode: queued
-max: 25
+# Parallel event runs let button presses bypass scroll waits. Old scroll runs
+# skip their stop if a newer event has arrived on the same channel.
+mode: parallel
+max: 40
 max_exceeded: silent
 
 triggers:
@@ -367,25 +413,52 @@ triggers:
     to: ~
     id: c3
 
+  # Bus-only early release is opt-in; route by Matter device_id and channel.
+  - trigger: event
+    event_type: ikea_bilresa_event
+    event_data:
+      type: short_release
+    id: fast_release
+
 conditions:
   # Permit the first real press after an unavailable or unknown state.
   - condition: template
     value_template: >-
-      {{ trigger.to_state is not none
-         and trigger.to_state.attributes.get('event_type', '') != '' }}
+      {{ trigger.id == 'fast_release'
+         or (trigger.to_state is not none
+             and trigger.to_state.attributes.get('event_type', '') != '') }}
 
 actions:
   - variables:
-      blueprint_version: "3.0.0"
-      source_channel: "{{ trigger.id }}"
-      event_type: "{{ trigger.to_state.attributes.get('event_type', '') }}"
-      remote_event_entity: "{{ trigger.entity_id }}"
-      raw_notches: "{{ trigger.to_state.attributes.get('notches', 1) }}"
+      blueprint_version: "3.1.0"
+      source_channel: >-
+        {% if trigger.id == 'fast_release' -%}
+          {% set device = trigger.event.data.get('device_id', '') -%}
+          {% set ch = trigger.event.data.get('channel', 0) | int(0) -%}
+          {% if device and ch == 1 and device_id(c1_event_entity) == device -%}
+            c1
+          {%- elif device and ch == 2 and device_id(c2_event_entity) == device -%}
+            c2
+          {%- elif device and ch == 3 and device_id(c3_event_entity) == device -%}
+            c3
+          {%- endif %}
+        {%- else -%}
+          {{ trigger.id }}
+        {%- endif %}
+      event_type: >-
+        {{ 'short_release' if trigger.id == 'fast_release'
+           else trigger.to_state.attributes.get('event_type', '') }}
+      remote_event_entity: "{{ '' if trigger.id == 'fast_release' else trigger.entity_id }}"
+      event_stamp: "{{ '' if trigger.id == 'fast_release' else trigger.to_state.state }}"
+      raw_notches: "{{ 1 if trigger.id == 'fast_release' else trigger.to_state.attributes.get('notches', 1) }}"
   - variables:
       event_count: "{{ [[raw_notches | int(1), 1] | max, 18] | min }}"
       selected_single_press_mode: >-
         {{ {'c1': c1_press_mode, 'c2': c2_press_mode,
             'c3': c3_press_mode}.get(source_channel, 'none') }}
+      fast_press_enabled: >-
+        {{ {'c1': c1_fast_press, 'c2': c2_fast_press,
+            'c3': c3_fast_press}.get(source_channel, false) }}
       mqtt_command_topics: >-
         {% set config = {
           'c1': {'lights': c1_lights, 'manual': c1_manual_topics},
@@ -423,9 +496,14 @@ actions:
         {% endfor -%}
         {{ ns.topics }}
 
+  - condition: template
+    value_template: >-
+      {{ source_channel in ['c1', 'c2', 'c3']
+         and (event_type != 'short_release' or fast_press_enabled | bool) }}
+
   - choose:
-      # Native Matter scroll reports completed batches. Use bounded MOVE/STOP
-      # pulses proportional to the counted wheel notches. Never retain MQTT.
+      # Each scroll event starts or refreshes movement. Only the latest
+      # event on the channel can end it. Buttons run immediately in parallel.
       - conditions:
           - condition: template
             value_template: >-
@@ -454,13 +532,17 @@ actions:
                   message: >-
                     **Retning:** {{ 'Øg' if move_direction | int > 0 else 'Sænk' }}
 
-                    **Matter event:** {{ event_type }}
+                    **BILRESA event:** {{ event_type }}
 
                     **Antal hjulhak:** {{ event_count }}
 
                     **Impuls:** {{ move_duration_ms }} ms
 
                     **MQTT-topics:** {{ mqtt_command_topics | join(', ') }}
+          # Skip an obsolete scroll run if another event has already
+          # updated this channel before the MQTT move is published.
+          - condition: template
+            value_template: "{{ states(remote_event_entity) == event_stamp }}"
           - repeat:
               for_each: "{{ mqtt_command_topics }}"
               sequence:
@@ -471,8 +553,32 @@ actions:
                       {{ {'brightness_move': (move_direction | int) *
                          (brightness_speed | int)} | to_json }}
                     retain: false
-          - delay:
+          # A new scroll event restarts the motion without a stop in between.
+          # Checking the current event state avoids missing rapid updates.
+          - wait_template: "{{ states(remote_event_entity) != event_stamp }}"
+            timeout:
               milliseconds: "{{ move_duration_ms | int }}"
+            continue_on_timeout: true
+          - if:
+              - condition: template
+                value_template: >-
+                  {{ not wait.completed and
+                     states(remote_event_entity) == event_stamp }}
+            then:
+              - repeat:
+                  for_each: "{{ mqtt_command_topics }}"
+                  sequence:
+                    - action: mqtt.publish
+                      data:
+                        topic: "{{ repeat.item }}"
+                        payload: '{"brightness_move": 0}'
+                        retain: false
+
+      # The physical click must never wait for the wheel dimming timeout.
+      - conditions:
+          - condition: template
+            value_template: "{{ event_type in ['short_release', 'press', 'double_press', 'triple_press', 'hold', 'release'] }}"
+        sequence:
           - repeat:
               for_each: "{{ mqtt_command_topics }}"
               sequence:
@@ -481,17 +587,12 @@ actions:
                     topic: "{{ repeat.item }}"
                     payload: '{"brightness_move": 0}'
                     retain: false
-
-      # The physical click is independent of the scrolling endpoints.
-      - conditions:
-          - condition: template
-            value_template: "{{ event_type in ['press', 'double_press', 'triple_press', 'hold', 'release'] }}"
-        sequence:
           - choose:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type == 'press' }}
+                      {{ (event_type == 'press' and not (fast_press_enabled | bool))
+                         or (event_type == 'short_release' and fast_press_enabled | bool) }}
                 sequence:
                   - choose:
                       - conditions:
