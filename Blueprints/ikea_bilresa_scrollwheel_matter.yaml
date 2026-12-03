@@ -1,45 +1,45 @@
-# IKEA BILRESA E2490 scroll wheel — Matter/Thread -> Zigbee2MQTT
-# Version: 1.0.0
+# IKEA BILRESA E2490 scroll wheel — Matter/Thread → Zigbee2MQTT
+# Version: 2.0.0
 blueprint:
-  name: "IKEA BILRESA · Matter-rullehjul → Zigbee2MQTT v1.0.0"
+  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v2.0.0"
   description: |-
-    **IKEA BILRESA · Matter/Thread · v1.0.0**
+    **IKEA BILRESA · Matter over Thread · v2.0.0**
 
-    Brug rullehjulet til at øge eller sænke lysstyrken via Zigbee2MQTT `brightness_move`. Tryk på hjulet kan tænde/slukke lyset eller udføre egne Home Assistant-handlinger.
+    **Én BILRESA = én automation.** Alle tre kanaler har deres egen sektion. Vælg ni Matter-event-entiteter i alt, og konfigurér rullehjul, Zigbee2MQTT-lys og trykhandlinger under hver kanal.
 
-    **Én automation pr. kanal.** Vælg de tre Matter-hændelsesentiteter fra samme kanal. Gentag blueprintet for de øvrige kanaler, hvis du vil bruge dem.
-
-    | Kanal | Med uret | Mod uret | Tryk |
+    | Kanal | Hjul med uret | Hjul mod uret | Tryk på hjulet |
     |---|---|---|---|
-    | 1 | Button (1) | Button (2) | Button (3) |
-    | 2 | Button (4) | Button (5) | Button (6) |
-    | 3 | Button (7) | Button (8) | Button (9) |
+    | 1 · Én LED | Button (1) | Button (2) | Button (3) |
+    | 2 · To LED'er | Button (4) | Button (5) | Button (6) |
+    | 3 · Tre LED'er | Button (7) | Button (8) | Button (9) |
 
-    **Scroll:** Antal rapporterede hjulhak bestemmer varigheden af en kort `brightness_move`-impuls. Derefter sendes `brightness_move: 0` for at stoppe.
+    Hvis Matter-entiteterne mangler, skal de først aktiveres under BILRESA-enhedens entiteter i Home Assistant. Fold kanalsektionerne sammen, når du har konfigureret dem.
 
-    **Matter-begrænsning:** Den almindelige Matter-integration rapporterer typisk scroll efter bevægelsen og kan miste hurtige rotationer over otte hak. Blueprintet kan derfor ikke give helt ægte realtime-dæmpning. Hvis retningen er omvendt, byttes scroll-entiteterne.
+    **Dæmpning:** Scroll med uret øger lysstyrken, og scroll mod uret sænker den. Matter-integrationens afsluttede grupper af hjulhak omsættes til en kort Zigbee2MQTT brightness_move-impuls med brightness_move: 0 som stop. Det er ikke øjeblikkelig realtidsstyring; hurtige scrollbevægelser kan blive rapporteret med forsinkelse.
 
-    **Lys:** Vælg et eller flere MQTT-lys, eller angiv manuelle Zigbee2MQTT friendly names/topics. Manuelle topics erstatter lysentiteterne. MQTT-topic gættes ud fra entitets-ID, hvilket ikke altid svarer til friendly name.
+    **Mål:** Hver kanal kan styre flere MQTT-lys eller en Zigbee2MQTT-gruppe. Manuelt angivne friendly names eller hele MQTT-command-topics erstatter de valgte lys på netop den kanal.
 
-    **Tryk:** Enkelttryk toggler som standard de valgte lys. Dobbelttryk, trippeltryk, langt tryk og slip kan tildeles egne handlinger.
+    **Tryk:** Enkelttryk toggler som standard kanalens lys. Du kan vælge din egen handling i stedet. Dobbelttryk, trippeltryk, langt tryk og slip har separate valgfrie handlinger for hver kanal.
 
-    **Sikkerhed:** Kommandoer sendes uden MQTT retain, og en impuls er tidsbegrænset. Hvis Home Assistant genstarter midt i impulsen, kan stopkommandoen dog udeblive.
+    **Generelt:** Dæmpningshastighed, varighed pr. hjulhak, maksimal puls, base topic og diagnose er fælles indstillinger. MQTT-payloads bruger ikke retain. Home Assistant-genstart midt i en puls kan forhindre stopkommandoen i at blive sendt.
 
-    **Tip:** Hvis hændelsesentiteterne ikke kan vælges, skal de muligvis aktiveres under Matter-enhedens entiteter.
   author: "mrmultifunk"
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
 
   input:
-    remote:
-      name: "1 · BILRESA · Matter-hændelser"
-      icon: mdi:gesture-tap
-      description: "Vælg de tre event-entiteter, som tilhører SAMME kanal (1, 2 eller 3)."
+    c1_channel:
+      name: "1 · Kanal 1 · Én LED"
+      icon: mdi:numeric-1-circle-outline
+      description: >-
+        Vælg Button (1), (2) og (3)
+        på den samme BILRESA. Alle denne kanals indstillinger findes her.
+      collapsed: false
       input:
         wheel_clockwise:
-          name: "Scroll med uret · øg lysstyrken"
-          description: "Matter Button (1), (4) eller (7)."
+          name: "Hjul · med uret · Button (1)"
+          description: "Vælg Matter-event-entiteten for Button (1)."
           selector:
             entity:
               filter:
@@ -47,8 +47,8 @@ blueprint:
                   integration: matter
 
         wheel_counterclockwise:
-          name: "Scroll mod uret · sænk lysstyrken"
-          description: "Matter Button (2), (5) eller (8)."
+          name: "Hjul · mod uret · Button (2)"
+          description: "Vælg Matter-event-entiteten for Button (2)."
           selector:
             entity:
               filter:
@@ -56,21 +56,16 @@ blueprint:
                   integration: matter
 
         wheel_press:
-          name: "Tryk på rullehjulet"
-          description: "Matter Button (3), (6) eller (9), fra samme kanal som de to scroll-entiteter."
+          name: "Hjul · tryk · Button (3)"
+          description: "Vælg Matter-event-entiteten for Button (3)."
           selector:
             entity:
               filter:
                 - domain: event
                   integration: matter
 
-    light_targets:
-      name: "2 · Lys og Zigbee2MQTT"
-      icon: mdi:lightbulb-multiple-outline
-      description: "Vælg de lys, kanalen skal styre. Brug kun manuel MQTT-indtastning, hvis det beregnede topic er forkert."
-      input:
         target_lights:
-          name: "Lys (vælg flere)"
+          name: "Lys · vælg flere"
           description: "MQTT-lys eller Zigbee2MQTT-grupper. Topic gættes fra entitets-ID."
           default: []
           selector:
@@ -81,7 +76,7 @@ blueprint:
                   integration: mqtt
 
         target_manual_topics:
-          name: "Manuelle MQTT-topics (valgfrit)"
+          name: "MQTT · manuelt topic (valgfrit)"
           description: >-
             Bruges i stedet for valgte lys, hvis udfyldt. Ét friendly name
             eller fuldt MQTT-topic pr. linje, f.eks. stue_spots eller
@@ -91,10 +86,259 @@ blueprint:
             text:
               multiline: true
 
-    wheel_settings:
-      name: "3 · Dæmpning med rullehjulet"
-      icon: mdi:rotate-3d-variant
-      description: "Rullehjulet bruger en kort brightness_move-impuls for hvert modtaget antal hjulhak."
+        single_press_mode:
+          name: "Tryk · Enkelttryk"
+          default: toggle
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: "Tænd/sluk kanalens Zigbee2MQTT-lys"
+                  value: toggle
+                - label: "Brug egen handling (nedenfor)"
+                  value: custom
+                - label: "Ingen handling"
+                  value: none
+
+        single_press_action:
+          name: "Tryk · egen handling · Enkelttryk"
+          description: "Bruges, hvis enkelttryk er indstillet til egen handling."
+          default: []
+          selector:
+            action: {}
+
+        double_press_action:
+          name: "Tryk · egen handling · Dobbelttryk"
+          default: []
+          selector:
+            action: {}
+
+        triple_press_action:
+          name: "Tryk · egen handling · Trippeltryk"
+          default: []
+          selector:
+            action: {}
+
+        long_press_action:
+          name: "Tryk · egen handling · Langt tryk"
+          default: []
+          selector:
+            action: {}
+
+        long_release_action:
+          name: "Tryk · egen handling · Slip efter langt tryk"
+          default: []
+          selector:
+            action: {}
+
+    c2_channel:
+      name: "2 · Kanal 2 · To LED'er"
+      icon: mdi:numeric-2-circle-outline
+      description: >-
+        Vælg Button (4), (5) og (6)
+        på den samme BILRESA. Alle denne kanals indstillinger findes her.
+      collapsed: false
+      input:
+        channel2_wheel_clockwise:
+          name: "Hjul · med uret · Button (4)"
+          description: "Vælg Matter-event-entiteten for Button (4)."
+          selector:
+            entity:
+              filter:
+                - domain: event
+                  integration: matter
+
+        channel2_wheel_counterclockwise:
+          name: "Hjul · mod uret · Button (5)"
+          description: "Vælg Matter-event-entiteten for Button (5)."
+          selector:
+            entity:
+              filter:
+                - domain: event
+                  integration: matter
+
+        channel2_wheel_press:
+          name: "Hjul · tryk · Button (6)"
+          description: "Vælg Matter-event-entiteten for Button (6)."
+          selector:
+            entity:
+              filter:
+                - domain: event
+                  integration: matter
+
+        channel2_target_lights:
+          name: "Lys · vælg flere"
+          description: "MQTT-lys eller Zigbee2MQTT-grupper. Topic gættes fra entitets-ID."
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: light
+                  integration: mqtt
+
+        channel2_target_manual_topics:
+          name: "MQTT · manuelt topic (valgfrit)"
+          description: >-
+            Bruges i stedet for valgte lys, hvis udfyldt. Ét friendly name
+            eller fuldt MQTT-topic pr. linje, f.eks. stue_spots eller
+            zigbee2mqtt/stue_spots/set. Tomme linjer og # kommentarer ignoreres.
+          default: ""
+          selector:
+            text:
+              multiline: true
+
+        channel2_single_press_mode:
+          name: "Tryk · Enkelttryk"
+          default: toggle
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: "Tænd/sluk kanalens Zigbee2MQTT-lys"
+                  value: toggle
+                - label: "Brug egen handling (nedenfor)"
+                  value: custom
+                - label: "Ingen handling"
+                  value: none
+
+        channel2_single_press_action:
+          name: "Tryk · egen handling · Enkelttryk"
+          description: "Bruges, hvis enkelttryk er indstillet til egen handling."
+          default: []
+          selector:
+            action: {}
+
+        channel2_double_press_action:
+          name: "Tryk · egen handling · Dobbelttryk"
+          default: []
+          selector:
+            action: {}
+
+        channel2_triple_press_action:
+          name: "Tryk · egen handling · Trippeltryk"
+          default: []
+          selector:
+            action: {}
+
+        channel2_long_press_action:
+          name: "Tryk · egen handling · Langt tryk"
+          default: []
+          selector:
+            action: {}
+
+        channel2_long_release_action:
+          name: "Tryk · egen handling · Slip efter langt tryk"
+          default: []
+          selector:
+            action: {}
+
+    c3_channel:
+      name: "3 · Kanal 3 · Tre LED'er"
+      icon: mdi:numeric-3-circle-outline
+      description: >-
+        Vælg Button (7), (8) og (9)
+        på den samme BILRESA. Alle denne kanals indstillinger findes her.
+      collapsed: false
+      input:
+        channel3_wheel_clockwise:
+          name: "Hjul · med uret · Button (7)"
+          description: "Vælg Matter-event-entiteten for Button (7)."
+          selector:
+            entity:
+              filter:
+                - domain: event
+                  integration: matter
+
+        channel3_wheel_counterclockwise:
+          name: "Hjul · mod uret · Button (8)"
+          description: "Vælg Matter-event-entiteten for Button (8)."
+          selector:
+            entity:
+              filter:
+                - domain: event
+                  integration: matter
+
+        channel3_wheel_press:
+          name: "Hjul · tryk · Button (9)"
+          description: "Vælg Matter-event-entiteten for Button (9)."
+          selector:
+            entity:
+              filter:
+                - domain: event
+                  integration: matter
+
+        channel3_target_lights:
+          name: "Lys · vælg flere"
+          description: "MQTT-lys eller Zigbee2MQTT-grupper. Topic gættes fra entitets-ID."
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: light
+                  integration: mqtt
+
+        channel3_target_manual_topics:
+          name: "MQTT · manuelt topic (valgfrit)"
+          description: >-
+            Bruges i stedet for valgte lys, hvis udfyldt. Ét friendly name
+            eller fuldt MQTT-topic pr. linje, f.eks. stue_spots eller
+            zigbee2mqtt/stue_spots/set. Tomme linjer og # kommentarer ignoreres.
+          default: ""
+          selector:
+            text:
+              multiline: true
+
+        channel3_single_press_mode:
+          name: "Tryk · Enkelttryk"
+          default: toggle
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: "Tænd/sluk kanalens Zigbee2MQTT-lys"
+                  value: toggle
+                - label: "Brug egen handling (nedenfor)"
+                  value: custom
+                - label: "Ingen handling"
+                  value: none
+
+        channel3_single_press_action:
+          name: "Tryk · egen handling · Enkelttryk"
+          description: "Bruges, hvis enkelttryk er indstillet til egen handling."
+          default: []
+          selector:
+            action: {}
+
+        channel3_double_press_action:
+          name: "Tryk · egen handling · Dobbelttryk"
+          default: []
+          selector:
+            action: {}
+
+        channel3_triple_press_action:
+          name: "Tryk · egen handling · Trippeltryk"
+          default: []
+          selector:
+            action: {}
+
+        channel3_long_press_action:
+          name: "Tryk · egen handling · Langt tryk"
+          default: []
+          selector:
+            action: {}
+
+        channel3_long_release_action:
+          name: "Tryk · egen handling · Slip efter langt tryk"
+          default: []
+          selector:
+            action: {}
+    general_settings:
+      name: "4 · Generelle indstillinger"
+      icon: mdi:tune-variant
+      description: "Fælles scrollhastighed, impulsvarighed, Zigbee2MQTT base topic og diagnose."
+      collapsed: true
       input:
         brightness_speed:
           name: "Dæmpningshastighed (enheder/sekund)"
@@ -131,62 +375,6 @@ blueprint:
               mode: slider
               unit_of_measurement: ms
 
-    press_settings:
-      name: "4 · Tryk på rullehjulet"
-      icon: mdi:gesture-tap-button
-      description: "Vælg enkelttryk og eventuelle egne handlinger for dobbelttryk, langt tryk og slip."
-      collapsed: true
-      input:
-        single_press_mode:
-          name: "Enkelttryk · Funktion"
-          default: toggle
-          selector:
-            select:
-              mode: dropdown
-              options:
-                - label: "Tænd/sluk de valgte Zigbee2MQTT-lys"
-                  value: toggle
-                - label: "Brug egen handling (nedenfor)"
-                  value: custom
-                - label: "Ingen handling"
-                  value: none
-
-        single_press_action:
-          name: "Egen handling · Enkelttryk"
-          default: []
-          selector:
-            action: {}
-
-        double_press_action:
-          name: "Egen handling · Dobbelttryk"
-          default: []
-          selector:
-            action: {}
-
-        triple_press_action:
-          name: "Egen handling · Trippeltryk"
-          default: []
-          selector:
-            action: {}
-
-        long_press_action:
-          name: "Egen handling · Langt tryk"
-          default: []
-          selector:
-            action: {}
-
-        long_release_action:
-          name: "Egen handling · Slip efter langt tryk"
-          default: []
-          selector:
-            action: {}
-
-    advanced_settings:
-      name: "Avanceret · MQTT og diagnose"
-      icon: mdi:cog-outline
-      description: "Kun nødvendigt ved et ændret Zigbee2MQTT base topic eller fejlfinding."
-      collapsed: true
-      input:
         mqtt_base_topic:
           name: "Zigbee2MQTT base topic"
           default: zigbee2mqtt
@@ -201,47 +389,85 @@ blueprint:
             boolean: {}
 
 variables:
-  target_lights: !input target_lights
-  target_manual_topics: !input target_manual_topics
-  mqtt_base_topic: !input mqtt_base_topic
+  c1_lights: !input target_lights
+  c1_manual_topics: !input target_manual_topics
+  c1_press_mode: !input single_press_mode
+  c2_lights: !input channel2_target_lights
+  c2_manual_topics: !input channel2_target_manual_topics
+  c2_press_mode: !input channel2_single_press_mode
+  c3_lights: !input channel3_target_lights
+  c3_manual_topics: !input channel3_target_manual_topics
+  c3_press_mode: !input channel3_single_press_mode
   brightness_speed: !input brightness_speed
   milliseconds_per_notch: !input milliseconds_per_notch
   max_pulse_ms: !input max_pulse_ms
+  mqtt_base_topic: !input mqtt_base_topic
   debug_topics: !input debug_topics
-  single_press_mode: !input single_press_mode
   selected_clockwise_event: !input wheel_clockwise
 
-mode: queued
-max: 25
+# Parallel runs keep the three channels responsive during short pulses.
+mode: parallel
+max: 30
 max_exceeded: silent
 
 triggers:
   - trigger: state
     entity_id: !input wheel_clockwise
     to: ~
-    id: clockwise
+    id: c1_cw
 
   - trigger: state
     entity_id: !input wheel_counterclockwise
     to: ~
-    id: counterclockwise
+    id: c1_ccw
 
   - trigger: state
     entity_id: !input wheel_press
     to: ~
-    id: press
+    id: c1_press
+
+  - trigger: state
+    entity_id: !input channel2_wheel_clockwise
+    to: ~
+    id: c2_cw
+
+  - trigger: state
+    entity_id: !input channel2_wheel_counterclockwise
+    to: ~
+    id: c2_ccw
+
+  - trigger: state
+    entity_id: !input channel2_wheel_press
+    to: ~
+    id: c2_press
+
+  - trigger: state
+    entity_id: !input channel3_wheel_clockwise
+    to: ~
+    id: c3_cw
+
+  - trigger: state
+    entity_id: !input channel3_wheel_counterclockwise
+    to: ~
+    id: c3_ccw
+
+  - trigger: state
+    entity_id: !input channel3_wheel_press
+    to: ~
+    id: c3_press
 
 conditions:
+  # Permit the first real press after an unavailable or unknown state.
   - condition: template
     value_template: >-
       {{ trigger.to_state is not none
-         and trigger.from_state is not none
-         and trigger.from_state.state not in ['unknown', 'unavailable']
          and trigger.to_state.attributes.get('event_type', '') != '' }}
 
 actions:
   - variables:
-      blueprint_version: "1.0.0"
+      blueprint_version: "2.0.0"
+      source_channel: "{{ trigger.id.split('_', 1)[0] }}"
+      source_kind: "{{ trigger.id.split('_', 1)[1] }}"
       event_type: "{{ trigger.to_state.attributes.get('event_type', '') }}"
       remote_event_entity: "{{ trigger.entity_id }}"
       raw_matter_count: "{{ trigger.to_state.attributes.get('totalNumberOfPressesCounted') }}"
@@ -255,18 +481,27 @@ actions:
         {{ event_type == 'multi_press_complete'
            or (event_type.startswith('multi_press_')
                and (event_type.rsplit('_', 1)[-1] | int(0)) > 0) }}
+      selected_single_press_mode: >-
+        {{ {'c1': c1_press_mode, 'c2': c2_press_mode,
+            'c3': c3_press_mode}.get(source_channel, 'none') }}
       mqtt_command_topics: >-
+        {% set config = {
+          'c1': {'lights': c1_lights, 'manual': c1_manual_topics},
+          'c2': {'lights': c2_lights, 'manual': c2_manual_topics},
+          'c3': {'lights': c3_lights, 'manual': c3_manual_topics}
+        } -%}
+        {% set selected = config.get(source_channel, {'lights': [], 'manual': ''}) -%}
         {% set ns = namespace(topics=[], names=[]) -%}
         {% set base = mqtt_base_topic | trim | trim('/') -%}
-        {% if target_manual_topics | trim != '' -%}
-          {% for line in target_manual_topics.splitlines() -%}
+        {% if selected.manual | trim != '' -%}
+          {% for line in selected.manual.splitlines() -%}
             {% set name = line | trim -%}
             {% if name != '' and not name.startswith('#') -%}
               {% set ns.names = ns.names + [name] -%}
             {% endif -%}
           {% endfor -%}
         {% else -%}
-          {% for ent in target_lights -%}
+          {% for ent in selected.lights -%}
             {% if ent.startswith('light.') -%}
               {% set ns.names = ns.names + [ent.split('.', 1)[1]] -%}
             {% endif -%}
@@ -292,7 +527,7 @@ actions:
       - conditions:
           - condition: template
             value_template: >-
-              {{ trigger.id in ['clockwise', 'counterclockwise']
+              {{ source_kind in ['cw', 'ccw']
                  and is_scroll_event }}
         sequence:
           - if:
@@ -303,7 +538,7 @@ actions:
                   BILRESA mangler et Zigbee2MQTT-lysmål.
                   Vælg MQTT-lysentiteter eller angiv et manuelt topic.
           - variables:
-              move_direction: "{{ 1 if trigger.id == 'clockwise' else -1 }}"
+              move_direction: "{{ 1 if source_kind == 'cw' else -1 }}"
               move_duration_ms: >-
                 {{ [((event_count | int) * (milliseconds_per_notch | int)),
                     (max_pulse_ms | int)] | min }}
@@ -349,7 +584,7 @@ actions:
       # The physical click is independent of the scrolling endpoints.
       - conditions:
           - condition: template
-            value_template: "{{ trigger.id == 'press' }}"
+            value_template: "{{ source_kind == 'press' }}"
         sequence:
           - choose:
               - conditions:
@@ -361,7 +596,7 @@ actions:
                   - choose:
                       - conditions:
                           - condition: template
-                            value_template: "{{ single_press_mode == 'toggle' }}"
+                            value_template: "{{ selected_single_press_mode == 'toggle' }}"
                         sequence:
                           - repeat:
                               for_each: "{{ mqtt_command_topics }}"
@@ -373,29 +608,94 @@ actions:
                                     retain: false
                       - conditions:
                           - condition: template
-                            value_template: "{{ single_press_mode == 'custom' }}"
-                        sequence: !input single_press_action
+                            value_template: "{{ selected_single_press_mode == 'custom' }}"
+                        sequence:
+                          - choose:
+                              - conditions:
+                                  - condition: template
+                                    value_template: "{{ source_channel == 'c1' }}"
+                                sequence: !input single_press_action
+                              - conditions:
+                                  - condition: template
+                                    value_template: "{{ source_channel == 'c2' }}"
+                                sequence: !input channel2_single_press_action
+                              - conditions:
+                                  - condition: template
+                                    value_template: "{{ source_channel == 'c3' }}"
+                                sequence: !input channel3_single_press_action
 
               - conditions:
                   - condition: template
                     value_template: >-
                       {{ event_type in ['multi_press_2', 'double_press']
                          or (event_type == 'multi_press_complete' and event_count | int == 2) }}
-                sequence: !input double_press_action
+                sequence:
+                  - choose:
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c1' }}"
+                        sequence: !input double_press_action
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c2' }}"
+                        sequence: !input channel2_double_press_action
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c3' }}"
+                        sequence: !input channel3_double_press_action
 
               - conditions:
                   - condition: template
                     value_template: >-
                       {{ event_type in ['multi_press_3', 'triple_press']
                          or (event_type == 'multi_press_complete' and event_count | int == 3) }}
-                sequence: !input triple_press_action
+                sequence:
+                  - choose:
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c1' }}"
+                        sequence: !input triple_press_action
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c2' }}"
+                        sequence: !input channel2_triple_press_action
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c3' }}"
+                        sequence: !input channel3_triple_press_action
 
               - conditions:
                   - condition: template
                     value_template: "{{ event_type == 'long_press' }}"
-                sequence: !input long_press_action
+                sequence:
+                  - choose:
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c1' }}"
+                        sequence: !input long_press_action
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c2' }}"
+                        sequence: !input channel2_long_press_action
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c3' }}"
+                        sequence: !input channel3_long_press_action
 
               - conditions:
                   - condition: template
-                    value_template: "{{ event_type == 'long_release' }}"
-                sequence: !input long_release_action
+                    value_template: "{{ event_type in ['long_release', 'long_press_release'] }}"
+                sequence:
+                  - choose:
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c1' }}"
+                        sequence: !input long_release_action
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c2' }}"
+                        sequence: !input channel2_long_release_action
+                      - conditions:
+                          - condition: template
+                            value_template: "{{ source_channel == 'c3' }}"
+                        sequence: !input channel3_long_release_action
