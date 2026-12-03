@@ -1,9 +1,9 @@
 # IKEA BILRESA E2490 scroll wheel — Matter/Thread → Zigbee2MQTT
-# Version: 3.3.0
+# Version: 3.4.0
 blueprint:
-  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v3.3.0"
+  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v3.4.0"
   description: |-
-    **IKEA BILRESA · Matter over Thread · v3.3.0**
+    **IKEA BILRESA · Matter over Thread · v3.4.0**
 
     **Én BILRESA = én automation.** Dette blueprint bruger den nye HACS-integration IKEA BILRESA (Vituhlos). Hver af de tre kanaler har sin egen hændelsesentitet og sine egne Zigbee2MQTT-lysmål.
 
@@ -13,7 +13,7 @@ blueprint:
 
     **Lys:** Hver kanal kan styre flere MQTT-lys eller en Zigbee2MQTT-gruppe. Manuelt indtastede topics erstatter de valgte lys på den kanal.
 
-    **Tryk:** Enkelttryk kan tænde/slukke via Home Assistants light.toggle (anbefalet til MQTT-lysentiteter) eller via en direkte Zigbee2MQTT TOGGLE-kommando. Den direkte MQTT-funktion er bevaret, så eksisterende automationer ikke ændrer adfærd uden dit valg. Tryk kører parallelt med dæmpningen. Integrationens normale press-hændelse kommer dog først, efter at den har afgjort enkelt-/dobbelt-/trippeltryk.
+    **Tryk:** Enkelttryk bruger den valgte handling. Hvis dobbelt-/trippeltryk ikke har egne handlinger, udfører de samme handling som enkelttryk én gang. Det forhindrer, at hurtige tryk bliver ignoreret. Egen dobbelt-/trippeltrykshandling har altid forrang. HA light.toggle anbefales til MQTT-lysentiteter; den ældre direkte Zigbee2MQTT TOGGLE kan stadig vælges. Integrationens press-hændelse kommer efter trykgenkendelsen.
 
     **Opgradering fra v2:** Vælg de tre nye hændelsesentiteter. Tidligere valgte lysmål og trykhandlinger beholder deres inputnavne.
 
@@ -94,12 +94,14 @@ blueprint:
 
         double_press_action:
           name: "Tryk · egen handling · Dobbelttryk"
+          description: "Tomt felt: brug kanalens enkelttryksfunktion én gang. Egen handling har forrang."
           default: []
           selector:
             action: {}
 
         triple_press_action:
           name: "Tryk · egen handling · Trippeltryk"
+          description: "Tomt felt: brug kanalens enkelttryksfunktion én gang. Egen handling har forrang."
           default: []
           selector:
             action: {}
@@ -184,12 +186,14 @@ blueprint:
 
         channel2_double_press_action:
           name: "Tryk · egen handling · Dobbelttryk"
+          description: "Tomt felt: brug kanalens enkelttryksfunktion én gang. Egen handling har forrang."
           default: []
           selector:
             action: {}
 
         channel2_triple_press_action:
           name: "Tryk · egen handling · Trippeltryk"
+          description: "Tomt felt: brug kanalens enkelttryksfunktion én gang. Egen handling har forrang."
           default: []
           selector:
             action: {}
@@ -274,12 +278,14 @@ blueprint:
 
         channel3_double_press_action:
           name: "Tryk · egen handling · Dobbelttryk"
+          description: "Tomt felt: brug kanalens enkelttryksfunktion én gang. Egen handling har forrang."
           default: []
           selector:
             action: {}
 
         channel3_triple_press_action:
           name: "Tryk · egen handling · Trippeltryk"
+          description: "Tomt felt: brug kanalens enkelttryksfunktion én gang. Egen handling har forrang."
           default: []
           selector:
             action: {}
@@ -359,6 +365,12 @@ variables:
   c3_lights: !input channel3_target_lights
   c3_manual_topics: !input channel3_target_manual_topics
   c3_press_mode: !input channel3_single_press_mode
+  c1_double_press_action: !input double_press_action
+  c2_double_press_action: !input channel2_double_press_action
+  c3_double_press_action: !input channel3_double_press_action
+  c1_triple_press_action: !input triple_press_action
+  c2_triple_press_action: !input channel2_triple_press_action
+  c3_triple_press_action: !input channel3_triple_press_action
   brightness_speed: !input brightness_speed
   milliseconds_per_notch: !input milliseconds_per_notch
   max_pulse_ms: !input max_pulse_ms
@@ -398,7 +410,7 @@ conditions:
 
 actions:
   - variables:
-      blueprint_version: "3.3.0"
+      blueprint_version: "3.4.0"
       source_channel: "{{ trigger.id }}"
       event_type: "{{ trigger.to_state.attributes.get('event_type', '') }}"
       remote_event_entity: "{{ trigger.entity_id }}"
@@ -415,6 +427,16 @@ actions:
       selected_manual_topics: >-
         {{ {'c1': c1_manual_topics, 'c2': c2_manual_topics,
             'c3': c3_manual_topics}.get(source_channel, '') }}
+      has_custom_double_press: >-
+        {{ {'c1': c1_double_press_action, 'c2': c2_double_press_action,
+            'c3': c3_double_press_action}.get(source_channel, []) | count > 0 }}
+      has_custom_triple_press: >-
+        {{ {'c1': c1_triple_press_action, 'c2': c2_triple_press_action,
+            'c3': c3_triple_press_action}.get(source_channel, []) | count > 0 }}
+      use_single_press_action: >-
+        {{ event_type == 'press'
+           or (event_type == 'double_press' and not has_custom_double_press)
+           or (event_type == 'triple_press' and not has_custom_triple_press) }}
       press_control_method: >-
         {{ 'HA light.toggle' if
            selected_single_press_mode == 'ha_toggle' and
@@ -560,6 +582,12 @@ actions:
 
                     **Enkelttryk-funktion:** {{ selected_single_press_mode }}
 
+                    **Anvend enkelttryksfunktion:** {{ use_single_press_action }}
+
+                    **Egen dobbelttrykshandling:** {{ has_custom_double_press }}
+
+                    **Egen trippeltrykshandling:** {{ has_custom_triple_press }}
+
                     **Tænd/sluk-metode:** {{ press_control_method }}
 
                     **Seneste event før tryk:** {{ trigger.from_state.attributes.get('event_type', '-') if trigger.from_state else '-' }}
@@ -590,7 +618,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type == 'press' }}
+                      {{ use_single_press_action }}
                 sequence:
                   - choose:
                       - conditions:
@@ -640,7 +668,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type == 'double_press' }}
+                      {{ event_type == 'double_press' and has_custom_double_press }}
                 sequence:
                   - choose:
                       - conditions:
@@ -659,7 +687,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type == 'triple_press' }}
+                      {{ event_type == 'triple_press' and has_custom_triple_press }}
                 sequence:
                   - choose:
                       - conditions:
