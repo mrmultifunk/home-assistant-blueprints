@@ -1,9 +1,9 @@
 # IKEA BILRESA E2490 scroll wheel — Matter/Thread → Zigbee2MQTT
-# Version: 3.4.0
+# Version: 3.5.0
 blueprint:
-  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v3.4.0"
+  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v3.5.0"
   description: |-
-    **IKEA BILRESA · Matter over Thread · v3.4.0**
+    **IKEA BILRESA · Matter over Thread · v3.5.0**
 
     **Én BILRESA = én automation.** Dette blueprint bruger den nye HACS-integration IKEA BILRESA (Vituhlos). Hver af de tre kanaler har sin egen hændelsesentitet og sine egne Zigbee2MQTT-lysmål.
 
@@ -13,11 +13,11 @@ blueprint:
 
     **Lys:** Hver kanal kan styre flere MQTT-lys eller en Zigbee2MQTT-gruppe. Manuelt indtastede topics erstatter de valgte lys på den kanal.
 
-    **Tryk:** Enkelttryk bruger den valgte handling. Hvis dobbelt-/trippeltryk ikke har egne handlinger, udfører de samme handling som enkelttryk én gang. Det forhindrer, at hurtige tryk bliver ignoreret. Egen dobbelt-/trippeltrykshandling har altid forrang. HA light.toggle anbefales til MQTT-lysentiteter; den ældre direkte Zigbee2MQTT TOGGLE kan stadig vælges. Integrationens press-hændelse kommer efter trykgenkendelsen.
+    **Tryk:** Enkelttryk bruger den valgte handling. I den stabile BILRESA-integration v0.6.1 kommer press først efter flerdobbelttryksgenkendelsen, og to hurtige fysiske tryk kan derfor blive til ét double_press. Uden egen dobbelt-/trippeltrykshandling udfører de én enkelttryksfunktion. Hvis du anvender den nyere (pre-release) integration med short_release på eventbussen, kan du slå 'Hurtigt enkelttryk' til pr. kanal: Hvert fysisk kort slip udfører så en enkelttryksfunktion med det samme. De afsluttende press-/double_press-events ignoreres, så der ikke dobbeltudføres. Flerklikhandlinger er deaktiveret i denne tilstand. **Aktivér IKKE hurtigtryk med integrationsversion 0.6.1**, da den ikke udsender de krævede hændelser.
 
     **Opgradering fra v2:** Vælg de tre nye hændelsesentiteter. Tidligere valgte lysmål og trykhandlinger beholder deres inputnavne.
 
-    **Diagnose:** Slå Vis scroll og tryk til under Generelle indstillinger. Notifikationen viser modtagne press-/scroll-hændelser, den valgte tænd/sluk-metode samt MQTT-mål. En notifikation bekræfter en modtaget hændelse, ikke at lyset har udført kommandoen.
+    **Diagnose:** Slå Vis scroll og tryk til under Generelle indstillinger. Notifikationen viser modtagne press-/scroll-hændelser, hurtigtrykstatus, den valgte tænd/sluk-metode samt MQTT-mål. En notifikation bekræfter en modtaget hændelse, ikke at lyset har udført kommandoen.
 
     **Sikkerhed:** MQTT-kommandoer sendes uden retain. Kun den nyeste scrollhændelse på samme kanal kan sende automatisk stop. En genstart af Home Assistant midt i en impuls kan stadig forhindre stopkommandoen i at blive sendt.
   author: "mrmultifunk"
@@ -84,6 +84,19 @@ blueprint:
                   value: custom
                 - label: "Ingen handling"
                   value: none
+
+        fast_single_press:
+          name: "Hurtigt enkelttryk (kun nyere BILRESA-integration)"
+          description: >-
+            Brug den tidlige short_release-hændelse ved hvert fysisk slip.
+            Kræver BILRESA v0.6.2-rc.2 eller v0.7.0-rc.5 / nyere med
+            short_release på eventbussen. Virker IKKE med stabil v0.6.1.
+            Et dobbelttryk udløser to enkelttryk. Egne dobbelt- og
+            trippeltrykshandlinger ignoreres på denne kanal, når aktiveret.
+            Lad valget være slået fra, hvis du vil bruge flerdobbelte tryk.
+          default: false
+          selector:
+            boolean: {}
 
         single_press_action:
           name: "Tryk · egen handling · Enkelttryk"
@@ -177,6 +190,19 @@ blueprint:
                 - label: "Ingen handling"
                   value: none
 
+        channel2_fast_single_press:
+          name: "Hurtigt enkelttryk (kun nyere BILRESA-integration)"
+          description: >-
+            Brug den tidlige short_release-hændelse ved hvert fysisk slip.
+            Kræver BILRESA v0.6.2-rc.2 eller v0.7.0-rc.5 / nyere med
+            short_release på eventbussen. Virker IKKE med stabil v0.6.1.
+            Et dobbelttryk udløser to enkelttryk. Egne dobbelt- og
+            trippeltrykshandlinger ignoreres på denne kanal, når aktiveret.
+            Lad valget være slået fra, hvis du vil bruge flerdobbelte tryk.
+          default: false
+          selector:
+            boolean: {}
+
         channel2_single_press_action:
           name: "Tryk · egen handling · Enkelttryk"
           description: "Bruges, hvis enkelttryk er indstillet til egen handling."
@@ -269,6 +295,19 @@ blueprint:
                 - label: "Ingen handling"
                   value: none
 
+        channel3_fast_single_press:
+          name: "Hurtigt enkelttryk (kun nyere BILRESA-integration)"
+          description: >-
+            Brug den tidlige short_release-hændelse ved hvert fysisk slip.
+            Kræver BILRESA v0.6.2-rc.2 eller v0.7.0-rc.5 / nyere med
+            short_release på eventbussen. Virker IKKE med stabil v0.6.1.
+            Et dobbelttryk udløser to enkelttryk. Egne dobbelt- og
+            trippeltrykshandlinger ignoreres på denne kanal, når aktiveret.
+            Lad valget være slået fra, hvis du vil bruge flerdobbelte tryk.
+          default: false
+          selector:
+            boolean: {}
+
         channel3_single_press_action:
           name: "Tryk · egen handling · Enkelttryk"
           description: "Bruges, hvis enkelttryk er indstillet til egen handling."
@@ -359,12 +398,18 @@ variables:
   c1_lights: !input target_lights
   c1_manual_topics: !input target_manual_topics
   c1_press_mode: !input single_press_mode
+  c1_fast_press: !input fast_single_press
+  c1_event_entity: !input channel1_event
   c2_lights: !input channel2_target_lights
   c2_manual_topics: !input channel2_target_manual_topics
   c2_press_mode: !input channel2_single_press_mode
+  c2_fast_press: !input channel2_fast_single_press
+  c2_event_entity: !input channel2_event
   c3_lights: !input channel3_target_lights
   c3_manual_topics: !input channel3_target_manual_topics
   c3_press_mode: !input channel3_single_press_mode
+  c3_fast_press: !input channel3_fast_single_press
+  c3_event_entity: !input channel3_event
   c1_double_press_action: !input double_press_action
   c2_double_press_action: !input channel2_double_press_action
   c3_double_press_action: !input channel3_double_press_action
@@ -400,27 +445,56 @@ triggers:
     to: ~
     id: c3
 
+  # The early button-release event is supplied by newer (pre-release)
+  # Vituhlos integration builds only. On 0.6.1 it is never emitted.
+  - trigger: event
+    event_type: ikea_bilresa_event
+    event_data:
+      type: short_release
+    id: early_release
+
 
 conditions:
   # Permit the first real press after an unavailable or unknown state.
   - condition: template
     value_template: >-
-      {{ trigger.to_state is not none
-         and trigger.to_state.attributes.get('event_type', '') != '' }}
+      {{ trigger.id == 'early_release'
+         or (trigger.to_state is not none
+             and trigger.to_state.attributes.get('event_type', '') != '') }}
 
 actions:
   - variables:
-      blueprint_version: "3.4.0"
-      source_channel: "{{ trigger.id }}"
-      event_type: "{{ trigger.to_state.attributes.get('event_type', '') }}"
-      remote_event_entity: "{{ trigger.entity_id }}"
-      event_stamp: "{{ trigger.to_state.state }}"
-      raw_notches: "{{ trigger.to_state.attributes.get('notches', 1) }}"
+      blueprint_version: "3.5.0"
+      source_channel: >-
+        {% if trigger.id == 'early_release' -%}
+          {% set device = trigger.event.data.get('device_id', '') -%}
+          {% set channel = trigger.event.data.get('channel', 0) | int(0) -%}
+          {% if device and channel == 1 and device_id(c1_event_entity) == device -%}
+            c1
+          {%- elif device and channel == 2 and device_id(c2_event_entity) == device -%}
+            c2
+          {%- elif device and channel == 3 and device_id(c3_event_entity) == device -%}
+            c3
+          {%- else -%}
+            other
+          {%- endif %}
+        {%- else -%}
+          {{ trigger.id }}
+        {%- endif %}
+      event_type: >-
+        {{ 'short_release' if trigger.id == 'early_release'
+           else trigger.to_state.attributes.get('event_type', '') }}
+      remote_event_entity: "{{ '' if trigger.id == 'early_release' else trigger.entity_id }}"
+      event_stamp: "{{ '' if trigger.id == 'early_release' else trigger.to_state.state }}"
+      raw_notches: "{{ 1 if trigger.id == 'early_release' else trigger.to_state.attributes.get('notches', 1) }}"
   - variables:
       event_count: "{{ [[raw_notches | int(1), 1] | max, 18] | min }}"
       selected_single_press_mode: >-
         {{ {'c1': c1_press_mode, 'c2': c2_press_mode,
             'c3': c3_press_mode}.get(source_channel, 'none') }}
+      fast_press_enabled: >-
+        {{ {'c1': c1_fast_press, 'c2': c2_fast_press,
+            'c3': c3_fast_press}.get(source_channel, false) }}
       selected_ha_lights: >-
         {{ {'c1': c1_lights, 'c2': c2_lights,
             'c3': c3_lights}.get(source_channel, []) }}
@@ -434,9 +508,11 @@ actions:
         {{ {'c1': c1_triple_press_action, 'c2': c2_triple_press_action,
             'c3': c3_triple_press_action}.get(source_channel, []) | count > 0 }}
       use_single_press_action: >-
-        {{ event_type == 'press'
-           or (event_type == 'double_press' and not (has_custom_double_press | bool))
-           or (event_type == 'triple_press' and not (has_custom_triple_press | bool)) }}
+        {{ (event_type == 'short_release' and (fast_press_enabled | bool))
+           or (not (fast_press_enabled | bool) and
+             (event_type == 'press'
+              or (event_type == 'double_press' and not (has_custom_double_press | bool))
+              or (event_type == 'triple_press' and not (has_custom_triple_press | bool)))) }}
       press_control_method: >-
         {{ 'HA light.toggle' if
            selected_single_press_mode == 'ha_toggle' and
@@ -446,12 +522,23 @@ actions:
            else 'Egen handling' if selected_single_press_mode == 'custom'
            else 'Ingen' }}
       recent_scroll: >-
-        {% set old = trigger.from_state -%}
-        {% set now_ts = as_timestamp(trigger.to_state.state, 0) -%}
-        {% set old_ts = as_timestamp(old.state, 0) if old is not none else 0 -%}
-        {{ old is not none and
-           old.attributes.get('event_type', '') in ['rotate_up', 'rotate_down'] and
-           now_ts >= old_ts and (now_ts - old_ts) * 1000 <= max_pulse_ms | int }}
+        {% if trigger.id == 'early_release' -%}
+          {% set ent = {'c1': c1_event_entity,
+                         'c2': c2_event_entity,
+                         'c3': c3_event_entity}.get(source_channel, '') -%}
+          {% set old = states[ent] if ent != '' else none -%}
+          {% set old_ts = as_timestamp(old.state, 0) if old is not none else 0 -%}
+          {{ old is not none and
+             old.attributes.get('event_type', '') in ['rotate_up', 'rotate_down'] and
+             (as_timestamp(now()) - old_ts) * 1000 <= max_pulse_ms | int }}
+        {%- else -%}
+          {% set old = trigger.from_state -%}
+          {% set now_ts = as_timestamp(trigger.to_state.state, 0) -%}
+          {% set old_ts = as_timestamp(old.state, 0) if old is not none else 0 -%}
+          {{ old is not none and
+             old.attributes.get('event_type', '') in ['rotate_up', 'rotate_down'] and
+             now_ts >= old_ts and (now_ts - old_ts) * 1000 <= max_pulse_ms | int }}
+        {%- endif %}
       mqtt_command_topics: >-
         {% set config = {
           'c1': {'lights': c1_lights, 'manual': c1_manual_topics},
@@ -488,6 +575,12 @@ actions:
           {% endif -%}
         {% endfor -%}
         {{ ns.topics }}
+
+  # Never let an early event from another BILRESA activate this automation.
+  - condition: template
+    value_template: >-
+      {{ source_channel in ['c1', 'c2', 'c3'] and
+         (event_type != 'short_release' or (fast_press_enabled | bool)) }}
 
   - choose:
       # Each scroll event starts or refreshes movement. Only the latest
@@ -565,7 +658,7 @@ actions:
       # The physical click must never wait for the wheel dimming timeout.
       - conditions:
           - condition: template
-            value_template: "{{ event_type in ['press', 'double_press', 'triple_press', 'hold', 'release'] }}"
+            value_template: "{{ event_type in ['short_release', 'press', 'double_press', 'triple_press', 'hold', 'release'] }}"
         sequence:
           - if:
               - condition: template
@@ -582,6 +675,8 @@ actions:
 
                     **Enkelttryk-funktion:** {{ selected_single_press_mode }}
 
+                    **Hurtigt enkelttryk aktivt:** {{ fast_press_enabled }}
+
                     **Anvend enkelttryksfunktion:** {{ use_single_press_action }}
 
                     **Egen dobbelttrykshandling:** {{ has_custom_double_press }}
@@ -590,7 +685,7 @@ actions:
 
                     **Tænd/sluk-metode:** {{ press_control_method }}
 
-                    **Seneste event før tryk:** {{ trigger.from_state.attributes.get('event_type', '-') if trigger.from_state else '-' }}
+                    **Seneste event før tryk:** {{ trigger.from_state.attributes.get('event_type', '-') if trigger.id != 'early_release' and trigger.from_state else 'tidligt slip' }}
 
                     **Scroll lige før tryk:** {{ recent_scroll }}
 
@@ -598,7 +693,7 @@ actions:
 
                     **MQTT-topics:** {{ mqtt_command_topics | join(', ') if mqtt_command_topics | count > 0 else 'Ingen' }}
 
-                    **Bemærk:** press bliver sendt af den stabile BILRESA-integration efter trykgenkendelsen.
+                    **Bemærk:** short_release findes kun i nyere integrationsbuilds; i stabil v0.6.1 kommer kun press efter trykgenkendelsen.
           # A scroll run deliberately skips its stop when ANY new event
           # arrives. Only send stop here if this click actually follows
           # recent wheel rotation; otherwise do not flood the Zigbee group.
@@ -668,7 +763,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type == 'double_press' and (has_custom_double_press | bool) }}
+                      {{ event_type == 'double_press' and (has_custom_double_press | bool) and not (fast_press_enabled | bool) }}
                 sequence:
                   - choose:
                       - conditions:
@@ -687,7 +782,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type == 'triple_press' and (has_custom_triple_press | bool) }}
+                      {{ event_type == 'triple_press' and (has_custom_triple_press | bool) and not (fast_press_enabled | bool) }}
                 sequence:
                   - choose:
                       - conditions:
