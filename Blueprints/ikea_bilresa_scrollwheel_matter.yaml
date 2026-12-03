@@ -1,28 +1,23 @@
 # IKEA BILRESA E2490 scroll wheel — Matter/Thread → Zigbee2MQTT
-# Version: 2.0.0
+# Version: 3.0.0
 blueprint:
-  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v2.0.0"
+  name: "IKEA BILRESA · Matter → Zigbee2MQTT · 3 kanaler v3.0.0"
   description: |-
-    **IKEA BILRESA · Matter over Thread · v2.0.0**
+    **IKEA BILRESA · Matter over Thread · v3.0.0**
 
-    **Én BILRESA = én automation.** Alle tre kanaler har deres egen sektion. Vælg ni Matter-event-entiteter i alt, og konfigurér rullehjul, Zigbee2MQTT-lys og trykhandlinger under hver kanal.
+    **Én BILRESA = én automation.** Dette blueprint bruger den nye HACS-integration IKEA BILRESA (Vituhlos). Hver af de tre kanaler har sin egen hændelsesentitet og sine egne Zigbee2MQTT-lysmål.
 
-    | Kanal | Hjul med uret | Hjul mod uret | Tryk på hjulet |
-    |---|---|---|---|
-    | 1 · Én LED | Button (1) | Button (2) | Button (3) |
-    | 2 · To LED'er | Button (4) | Button (5) | Button (6) |
-    | 3 · Tre LED'er | Button (7) | Button (8) | Button (9) |
+    **Opsætning:** Genstart Home Assistant efter HACS-installationen, og tilføj IKEA BILRESA under Indstillinger → Enheder og tjenester. Vælg én event-entitet fra den nye integration under hver af de tre kanaler – ikke de ni gamle Matter Button-entiteter.
 
-    Hvis Matter-entiteterne mangler, skal de først aktiveres under BILRESA-enhedens entiteter i Home Assistant. Fold kanalsektionerne sammen, når du har konfigureret dem.
+    **Scroll:** rotate_up/rotate_down indeholder antallet af hjulhak (notches). Blueprintet udsender Zigbee2MQTT brightness_move i den tilsvarende retning, venter en kort tid proportionalt med antal hjulhak og sender så brightness_move: 0. Impulserne køres i rækkefølge. Der kan stadig være lidt forsinkelse fra fjernbetjeningens batching.
 
-    **Dæmpning:** Scroll med uret øger lysstyrken, og scroll mod uret sænker den. Matter-integrationens afsluttede grupper af hjulhak omsættes til en kort Zigbee2MQTT brightness_move-impuls med brightness_move: 0 som stop. Det er ikke øjeblikkelig realtidsstyring; hurtige scrollbevægelser kan blive rapporteret med forsinkelse.
+    **Lys:** Hver kanal kan styre flere MQTT-lys eller en Zigbee2MQTT-gruppe. Manuelt indtastede topics erstatter de valgte lys på den kanal.
 
-    **Mål:** Hver kanal kan styre flere MQTT-lys eller en Zigbee2MQTT-gruppe. Manuelt angivne friendly names eller hele MQTT-command-topics erstatter de valgte lys på netop den kanal.
+    **Tryk:** press toggler som standard kanalens lys. double_press, triple_press, hold og release kan have egne handlinger.
 
-    **Tryk:** Enkelttryk toggler som standard kanalens lys. Du kan vælge din egen handling i stedet. Dobbelttryk, trippeltryk, langt tryk og slip har separate valgfrie handlinger for hver kanal.
+    **Opgradering fra v2:** Vælg de tre nye hændelsesentiteter. Tidligere valgte lysmål og trykhandlinger beholder deres inputnavne.
 
-    **Generelt:** Dæmpningshastighed, varighed pr. hjulhak, maksimal puls, base topic og diagnose er fælles indstillinger. MQTT-payloads bruger ikke retain. Home Assistant-genstart midt i en puls kan forhindre stopkommandoen i at blive sendt.
-
+    **Sikkerhed:** MQTT-kommandoer sendes uden retain. En genstart af Home Assistant midt i en impuls kan forhindre stopkommandoen i at blive sendt.
   author: "mrmultifunk"
   domain: automation
   homeassistant:
@@ -33,36 +28,18 @@ blueprint:
       name: "1 · Kanal 1 · Én LED"
       icon: mdi:numeric-1-circle-outline
       description: >-
-        Vælg Button (1), (2) og (3)
-        på den samme BILRESA. Alle denne kanals indstillinger findes her.
+        Vælg én hændelsesentitet for denne kanal fra IKEA BILRESA.
+        Lys, MQTT-topics og alle trykhandlinger konfigureres her.
       collapsed: false
       input:
-        wheel_clockwise:
-          name: "Hjul · med uret · Button (1)"
-          description: "Vælg Matter-event-entiteten for Button (1)."
+        channel1_event:
+          name: "Kanalens BILRESA-hændelser"
+          description: "Vælg kanalens event-entitet fra IKEA BILRESA-integrationen (ikke de gamle Matter Button-entiteter)."
           selector:
             entity:
               filter:
                 - domain: event
-                  integration: matter
-
-        wheel_counterclockwise:
-          name: "Hjul · mod uret · Button (2)"
-          description: "Vælg Matter-event-entiteten for Button (2)."
-          selector:
-            entity:
-              filter:
-                - domain: event
-                  integration: matter
-
-        wheel_press:
-          name: "Hjul · tryk · Button (3)"
-          description: "Vælg Matter-event-entiteten for Button (3)."
-          selector:
-            entity:
-              filter:
-                - domain: event
-                  integration: matter
+                  integration: ikea_bilresa
 
         target_lights:
           name: "Lys · vælg flere"
@@ -135,36 +112,18 @@ blueprint:
       name: "2 · Kanal 2 · To LED'er"
       icon: mdi:numeric-2-circle-outline
       description: >-
-        Vælg Button (4), (5) og (6)
-        på den samme BILRESA. Alle denne kanals indstillinger findes her.
+        Vælg én hændelsesentitet for denne kanal fra IKEA BILRESA.
+        Lys, MQTT-topics og alle trykhandlinger konfigureres her.
       collapsed: false
       input:
-        channel2_wheel_clockwise:
-          name: "Hjul · med uret · Button (4)"
-          description: "Vælg Matter-event-entiteten for Button (4)."
+        channel2_event:
+          name: "Kanalens BILRESA-hændelser"
+          description: "Vælg kanalens event-entitet fra IKEA BILRESA-integrationen (ikke de gamle Matter Button-entiteter)."
           selector:
             entity:
               filter:
                 - domain: event
-                  integration: matter
-
-        channel2_wheel_counterclockwise:
-          name: "Hjul · mod uret · Button (5)"
-          description: "Vælg Matter-event-entiteten for Button (5)."
-          selector:
-            entity:
-              filter:
-                - domain: event
-                  integration: matter
-
-        channel2_wheel_press:
-          name: "Hjul · tryk · Button (6)"
-          description: "Vælg Matter-event-entiteten for Button (6)."
-          selector:
-            entity:
-              filter:
-                - domain: event
-                  integration: matter
+                  integration: ikea_bilresa
 
         channel2_target_lights:
           name: "Lys · vælg flere"
@@ -237,36 +196,18 @@ blueprint:
       name: "3 · Kanal 3 · Tre LED'er"
       icon: mdi:numeric-3-circle-outline
       description: >-
-        Vælg Button (7), (8) og (9)
-        på den samme BILRESA. Alle denne kanals indstillinger findes her.
+        Vælg én hændelsesentitet for denne kanal fra IKEA BILRESA.
+        Lys, MQTT-topics og alle trykhandlinger konfigureres her.
       collapsed: false
       input:
-        channel3_wheel_clockwise:
-          name: "Hjul · med uret · Button (7)"
-          description: "Vælg Matter-event-entiteten for Button (7)."
+        channel3_event:
+          name: "Kanalens BILRESA-hændelser"
+          description: "Vælg kanalens event-entitet fra IKEA BILRESA-integrationen (ikke de gamle Matter Button-entiteter)."
           selector:
             entity:
               filter:
                 - domain: event
-                  integration: matter
-
-        channel3_wheel_counterclockwise:
-          name: "Hjul · mod uret · Button (8)"
-          description: "Vælg Matter-event-entiteten for Button (8)."
-          selector:
-            entity:
-              filter:
-                - domain: event
-                  integration: matter
-
-        channel3_wheel_press:
-          name: "Hjul · tryk · Button (9)"
-          description: "Vælg Matter-event-entiteten for Button (9)."
-          selector:
-            entity:
-              filter:
-                - domain: event
-                  integration: matter
+                  integration: ikea_bilresa
 
         channel3_target_lights:
           name: "Lys · vælg flere"
@@ -403,58 +344,28 @@ variables:
   max_pulse_ms: !input max_pulse_ms
   mqtt_base_topic: !input mqtt_base_topic
   debug_topics: !input debug_topics
-  selected_clockwise_event: !input wheel_clockwise
+  selected_first_channel: !input channel1_event
 
-# Parallel runs keep the three channels responsive during short pulses.
-mode: parallel
-max: 30
+# Queue completed scroll pulses so prior stop commands cannot interrupt later movement.
+mode: queued
+max: 25
 max_exceeded: silent
 
 triggers:
   - trigger: state
-    entity_id: !input wheel_clockwise
+    entity_id: !input channel1_event
     to: ~
-    id: c1_cw
+    id: c1
 
   - trigger: state
-    entity_id: !input wheel_counterclockwise
+    entity_id: !input channel2_event
     to: ~
-    id: c1_ccw
+    id: c2
 
   - trigger: state
-    entity_id: !input wheel_press
+    entity_id: !input channel3_event
     to: ~
-    id: c1_press
-
-  - trigger: state
-    entity_id: !input channel2_wheel_clockwise
-    to: ~
-    id: c2_cw
-
-  - trigger: state
-    entity_id: !input channel2_wheel_counterclockwise
-    to: ~
-    id: c2_ccw
-
-  - trigger: state
-    entity_id: !input channel2_wheel_press
-    to: ~
-    id: c2_press
-
-  - trigger: state
-    entity_id: !input channel3_wheel_clockwise
-    to: ~
-    id: c3_cw
-
-  - trigger: state
-    entity_id: !input channel3_wheel_counterclockwise
-    to: ~
-    id: c3_ccw
-
-  - trigger: state
-    entity_id: !input channel3_wheel_press
-    to: ~
-    id: c3_press
+    id: c3
 
 conditions:
   # Permit the first real press after an unavailable or unknown state.
@@ -465,22 +376,13 @@ conditions:
 
 actions:
   - variables:
-      blueprint_version: "2.0.0"
-      source_channel: "{{ trigger.id.split('_', 1)[0] }}"
-      source_kind: "{{ trigger.id.split('_', 1)[1] }}"
+      blueprint_version: "3.0.0"
+      source_channel: "{{ trigger.id }}"
       event_type: "{{ trigger.to_state.attributes.get('event_type', '') }}"
       remote_event_entity: "{{ trigger.entity_id }}"
-      raw_matter_count: "{{ trigger.to_state.attributes.get('totalNumberOfPressesCounted') }}"
+      raw_notches: "{{ trigger.to_state.attributes.get('notches', 1) }}"
   - variables:
-      # Matter event_type may be multi_press_1...8, or a generic complete event.
-      event_count: >-
-        {% set suffix = event_type.rsplit('_', 1)[-1] | int(0) -%}
-        {% set value = raw_matter_count | int(suffix if suffix > 0 else 1) -%}
-        {{ [[value, 1] | max, 18] | min }}
-      is_scroll_event: >-
-        {{ event_type == 'multi_press_complete'
-           or (event_type.startswith('multi_press_')
-               and (event_type.rsplit('_', 1)[-1] | int(0)) > 0) }}
+      event_count: "{{ [[raw_notches | int(1), 1] | max, 18] | min }}"
       selected_single_press_mode: >-
         {{ {'c1': c1_press_mode, 'c2': c2_press_mode,
             'c3': c3_press_mode}.get(source_channel, 'none') }}
@@ -527,8 +429,7 @@ actions:
       - conditions:
           - condition: template
             value_template: >-
-              {{ source_kind in ['cw', 'ccw']
-                 and is_scroll_event }}
+              {{ event_type in ['rotate_up', 'rotate_down'] }}
         sequence:
           - if:
               - condition: template
@@ -538,7 +439,7 @@ actions:
                   BILRESA mangler et Zigbee2MQTT-lysmål.
                   Vælg MQTT-lysentiteter eller angiv et manuelt topic.
           - variables:
-              move_direction: "{{ 1 if source_kind == 'cw' else -1 }}"
+              move_direction: "{{ 1 if event_type == 'rotate_up' else -1 }}"
               move_duration_ms: >-
                 {{ [((event_count | int) * (milliseconds_per_notch | int)),
                     (max_pulse_ms | int)] | min }}
@@ -548,7 +449,7 @@ actions:
             then:
               - action: persistent_notification.create
                 data:
-                  notification_id: "bilresa_z2m_{{ selected_clockwise_event | replace('.', '_') }}"
+                  notification_id: "bilresa_z2m_{{ selected_first_channel | replace('.', '_') }}"
                   title: "BILRESA · MQTT-diagnose"
                   message: >-
                     **Retning:** {{ 'Øg' if move_direction | int > 0 else 'Sænk' }}
@@ -584,14 +485,13 @@ actions:
       # The physical click is independent of the scrolling endpoints.
       - conditions:
           - condition: template
-            value_template: "{{ source_kind == 'press' }}"
+            value_template: "{{ event_type in ['press', 'double_press', 'triple_press', 'hold', 'release'] }}"
         sequence:
           - choose:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type in ['multi_press_1', 'single_press']
-                         or (event_type == 'multi_press_complete' and event_count | int == 1) }}
+                      {{ event_type == 'press' }}
                 sequence:
                   - choose:
                       - conditions:
@@ -627,8 +527,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type in ['multi_press_2', 'double_press']
-                         or (event_type == 'multi_press_complete' and event_count | int == 2) }}
+                      {{ event_type == 'double_press' }}
                 sequence:
                   - choose:
                       - conditions:
@@ -647,8 +546,7 @@ actions:
               - conditions:
                   - condition: template
                     value_template: >-
-                      {{ event_type in ['multi_press_3', 'triple_press']
-                         or (event_type == 'multi_press_complete' and event_count | int == 3) }}
+                      {{ event_type == 'triple_press' }}
                 sequence:
                   - choose:
                       - conditions:
@@ -666,7 +564,7 @@ actions:
 
               - conditions:
                   - condition: template
-                    value_template: "{{ event_type == 'long_press' }}"
+                    value_template: "{{ event_type == 'hold' }}"
                 sequence:
                   - choose:
                       - conditions:
@@ -684,7 +582,7 @@ actions:
 
               - conditions:
                   - condition: template
-                    value_template: "{{ event_type in ['long_release', 'long_press_release'] }}"
+                    value_template: "{{ event_type == 'release' }}"
                 sequence:
                   - choose:
                       - conditions:
