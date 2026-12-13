@@ -277,7 +277,75 @@ mellem kl. 16 og 20 med mindst 20 minutters mellemrum. Vælg **Kør handlinger**
 for at prøve en løje med det samme. Vælg helst individuelle lamper, så hver
 lampe får sin egen lysstyrke og farve tilbage.
 
-### Kalender, nissehilsen og tælleleg · v1.3.0
+### Otte nisselege med tale · v1.4.0
+
+Genimportér blueprintet og åbn din eksisterende automation. **Lysløjer** er stadig standarden. Du kan vælge én leg til startknappen og en anden til morgenrutinen. En leg har sin egen tekst og erstatter de almindelige lysløjer ved den start. Tilfældige besøg fortsætter som før.
+
+**Første prøve**
+
+1. Vælg højttaler og tekst til tale under **Nissehilsen på højttaleren**. Brug fx Google Translate med `da`. Vælg **Kun ved startknap og Kør handlinger** og prøv lyden selv ved lav styrke.
+2. Vælg **Nissens morgenmad** under **Nisselege med tale → Startknap og Kør handlinger**. Gem, og tryk på din startknap. Et eventuelt kalenderfilter gælder fortsat.
+3. For at bruge en leg om morgenen skal du både vælge en udløser under **Manuel start og morgenrutine** og tillade tale ved morgenrutinen. Prøv fx **Dagens nissehistorie**.
+4. Hvis du kun ønsker besøg, som I selv starter, så sæt chancen til 0 % og lad morgenudløserne stå tomme.
+
+| Leg | Hvad sker der? | Hvad skal være klar? |
+| --- | --- | --- |
+| Nissens morgenmad | Nissen stiller et fjollet spørgsmål om mad. | Højttaler og tale |
+| Farvejagten | Nissen siger en farve. Lampen viser den i 20 sekunder, mens børnene finder noget i samme farve. | En tændt farvepære |
+| Nissedans | Nissen inviterer til pingvindans, mens lampen skifter roligt i styrke. | En tændt dæmpbar lampe |
+| Nissen nyser | Nissen fortæller om en fjer og siger et lille atju. Lampen bliver rød i fem sekunder. | En tændt farvepære |
+| Skattejagt | Nissen læser dit eget spor op. | Gem skatten og udfyld sporet. Kun manuel start |
+| Den forsvundne sok | Nissen beder om hjælp til at finde sin sok. | Gem sokken og udfyld sporet. Kun manuel start |
+| Dagens nissehistorie | Fnuller finder en lille lyd i sin vante. Historien har 14 afsnit. | En teksthjælper til bogmærket |
+| Trylleordet | Børnene siger remsen. På dit signal bliver lampen rød i ti sekunder. | En tændt farvepære og en knap. Kun manuel start |
+
+**Overrask mig** vælger mellem morgenmad, farvejagt, dans og nys ud fra de tændte lamper. Alle lege kræver tale. De bruger kun de lamper, du har valgt. Vælg gerne enkelte lamper med bløde overgange. Nissen stiller lyset tilbage efter legen.
+
+**Trylleordet**
+
+Efter oplæsningen har du 60 sekunder til at trykke på startknappen igen eller på en særskilt hemmelig knap, hvis du har valgt sådan en. Vent til børnene har sagt *Risengrød og pebernød, gør nu lampen julerød!* Intet tryk betyder ingen farveændring. Automationen bruger ingen mikrofon eller talegenkendelse.
+
+**Bogmærket**
+
+Opret en tom teksthjælper under **Indstillinger → Enheder og tjenester → Hjælpere**, og vælg den under **Dagens nissehistorie**. Den skal have plads til mindst 16 tegn. Et afsnit gemmes, når højttaleren har meldt afspilning og derefter er ledig igen. Gentagelser samme dag giver samme afsnit. Efter en pause fortsætter historien med ét nyt afsnit, uanset hvor lang pausen var.
+
+Hvis du har valgt et kalenderfilter, gælder det altid for historien, også ved manuel start. Lad sidste afsnit stå for at høre det igen, eller tøm hjælperen for at begynde forfra. Du kan erstatte historien med din egen, ét kort afsnit pr. linje.
+
+**Valgfri menu på dashboardet**
+
+Opret en hjælper af typen Rullemenu med disse valg, eller kun dem, du vil bruge. Vælg den i blueprintet under **Valgfri rullemenu på dashboardet**. Tilføj menuen og din startknap til dashboardet. Et menuskift alene starter ingen leg.
+
+```text
+Lysløjer
+Overrask mig
+Nissens morgenmad
+Farvejagten
+Nissedans
+Nissen nyser
+Skattejagt
+Den forsvundne sok
+Dagens nissehistorie
+Trylleordet
+```
+
+Her er et kort til dashboardet. Tilpas entitetsnavnene til dine hjælpere.
+
+```yaml
+type: entities
+title: Nissens værksted
+show_header_toggle: false
+entities:
+  - entity: input_select.nisseleg
+    name: Vælg en leg
+    icon: mdi:teddy-bear
+  - entity: input_button.vaek_nissen
+    name: Væk nissen
+    icon: mdi:gesture-tap-button
+```
+
+Menuen styrer kun den manuelle start. Uden en menu bruger nissen det faste valg i automationen. Hvis en leg ikke går i gang, kan du tjekke automationens spor, kalenderfilteret, tilladelsen til tale og om højttaleren er ledig.
+
+### Kalender, nissehilsen og tælleleg
 
 De tre nye funktioner er valgfrie. Genimportér blueprintet og åbn din eksisterende automation for at bruge dem.
 
@@ -291,7 +359,7 @@ fredag kl. 15, tillader ikke et besøg kl. 15 eller senere.
 
 - Lad begge felter stå tomme for at slå filteret fra. En ufuldstændig opsætning eller en utilgængelig kalender blokerer besøget.
 - Kalenderen skal understøtte `calendar.get_events`. Filteret tjekkes ved starten af besøget, også ved **Kør handlinger**.
-- Du kan undtage startknappen og **Kør handlinger**. Morgenrutinen og tilfældige besøg følger stadig kalenderen.
+- Du kan undtage startknappen og **Kør handlinger**. Historien, morgenrutinen og tilfældige besøg følger stadig kalenderen.
 - En aftale starter ikke i sig selv et besøg. Tidsplanen og eventuelle andre betingelser gælder fortsat.
 
 **Tæl nissens hop**

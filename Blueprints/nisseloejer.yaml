@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.3.0"
+  name: "🎅 Nisseløjer med lyset · v1.4.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -22,6 +22,10 @@ blueprint:
 
     Et kalenderfilter gælder også ved manuel start, medmindre du vælger
     en undtagelse. Tale og tællelegen er valgfrie og slået fra som standard.
+
+    Under **Nisselege med tale** kan du vælge fx en farvejagt eller en
+    historie i stedet for lysløjerne. Overrask mig vælger mellem morgenmad,
+    farvejagt, dans og nys ud fra de tændte lamper. Husk at tillade tale.
 
     Lad løjen køre færdig, så nissen kan stille lyset tilbage.
   input:
@@ -110,7 +114,7 @@ blueprint:
       icon: mdi:account-voice
       collapsed: true
       description: |
-        Efter lysløjerne siger nissen én kort hilsen. Start gerne med
+        Efter almindelige lysløjer siger nissen én kort hilsen. En valgt nisseleg har sin egen tekst. Start gerne med
         knappen, så børnene selv bestemmer, hvornår nissen taler.
         Prøv først lyden alene. En Cast-højttaler kan også afspille en
         forbindelseslyd. Musik og pauset afspilning får lov at være i fred.
@@ -176,6 +180,138 @@ blueprint:
             Hej fra nissen. Kan I sige risengrød med tungen helt ude af munden?
             Hej fra nissen. Jeg ville bage en rund småkage. Den blev til en kartoffel!
             Hej fra nissen. Hvad kalder man et rensdyr i nattøj? Et pyjamasdyr!
+          selector:
+            text:
+              multiline: true
+    lege:
+      name: Nisselege med tale
+      icon: mdi:teddy-bear
+      collapsed: true
+      description: |
+        Vælg én leg pr. start. Den erstatter de sædvanlige lysløjer og
+        nissehilsnen ved den start. Tilfældige besøg følger stadig tidsplanen.
+        Vælg højttaler, stemme og tillad tale for den ønskede start under
+        **Nissehilsen på højttaleren**. Start med en lydprøve uden børnene.
+      input:
+        knapleg:
+          name: Startknap og Kør handlinger
+          default: lys
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: "Lysløjer"
+                  value: lys
+                - label: "Overrask mig"
+                  value: overraskelse
+                - label: "Nissens morgenmad"
+                  value: mad
+                - label: "Farvejagten"
+                  value: farve
+                - label: "Nissedans"
+                  value: dans
+                - label: "Nissen nyser"
+                  value: nys
+                - label: "Dagens nissehistorie"
+                  value: bog
+                - label: "Skattejagt"
+                  value: skat
+                - label: "Den forsvundne sok"
+                  value: sok
+                - label: "Trylleordet"
+                  value: magi
+        morgenleg:
+          name: Morgenrutine og andre udløsere
+          description: Husk at tillade tale ved morgenrutinen. Forberedte lege er kun til manuel start.
+          default: lys
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: "Lysløjer"
+                  value: lys
+                - label: "Overrask mig"
+                  value: overraskelse
+                - label: "Nissens morgenmad"
+                  value: mad
+                - label: "Farvejagten"
+                  value: farve
+                - label: "Nissedans"
+                  value: dans
+                - label: "Nissen nyser"
+                  value: nys
+                - label: "Dagens nissehistorie"
+                  value: bog
+        menu:
+          name: Valgfri rullemenu på dashboardet
+          description: |
+            Vælg en rullemenuhjælper for at skifte leg uden at redigere automationen.
+            Brug navnene i README. Vælg en leg, og tryk derefter på startknappen.
+            Menuen erstatter kun det manuelle valg ovenfor.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: input_select
+        skat:
+          name: Skattejagt – dit spor
+          description: Gem en overraskelse og skriv et kort spor til et sted, børnene let kan nå. Et tomt felt stopper legen.
+          default: ""
+          selector:
+            text: {}
+        sok:
+          name: Den forsvundne sok – dit spor
+          description: Gem en sok og skriv et lille spor. Et tomt felt stopper legen.
+          default: ""
+          selector:
+            text: {}
+        tryk:
+          name: Trylleordet – hemmelig knap
+          description: |
+            Vælg evt. en særskilt knap til din telefon. Ellers bruger du
+            startknappen igen. Tryk, når børnene har sagt remsen, inden for
+            60 sekunder efter oplæsningen. Kræver en tændt farvepære.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: input_button
+    eventyr:
+      name: Dagens nissehistorie
+      icon: mdi:book-open-page-variant
+      collapsed: true
+      description: |
+        Vælg Dagens nissehistorie under Nisselege med tale. Opret én tom
+        teksthjælper, så nissen husker, hvor I er nået til. Der kommer højst
+        ét nyt afsnit pr. dag. Kalenderfilteret gælder også ved manuel start,
+        selv hvis du har tilladt en undtagelse for de andre lege.
+      input:
+        bogmaerke:
+          name: Bogmærke
+          description: Vælg en særskilt teksthjælper med plads til mindst 16 tegn. Tøm den for at starte forfra.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: input_text
+        kapitler:
+          name: Historien om Fnuller og den lille lyd
+          description: Ét afsnit pr. linje. Lad sidste afsnit være en afslutning. Det kan høres igen, indtil du nulstiller bogmærket.
+          default: |-
+            En morgen fandt nissen Fnuller en lyd i sin vante. Pling, sagde den. Det var en meget lille lyd. Så lille, at den kunne sidde på en rosin.
+            Fnuller spurgte den lille lyd, hvor den boede. Pling, svarede den og trillede ned i en kop. Måske talte den kun plingsk?
+            Fnuller lærte at tale plingsk. Et pling betød ja. To betød nej. Og tre betød, at man meget gerne ville have en pandekage.
+            Den lille lyd fik en pandekage på størrelse med en knap. Med syltetøj på maven tegnede den en rund ting med en hank. Var det mon dens hjem?
+            Fnuller fandt en rund tekande med en hank. Bor du her? Pling, pling. Så kom en mus forbi med en meget lille kuffert.
+            Musen hed Mynte. Hun kendte en hel butik med runde ting. De satte sig på en grydeske og kælkede hen over et bjerg af mel.
+            I butikken prøvede de en kop, en kurv og en spand. Pling, pling, sagde lyden hver gang. Så fik Mynte en idé. Hvad med noget, der kan synge?
+            De fandt et klaver. Fnuller satte sig på en tangent, og klaveret sagde bom. Lyden grinede så meget, at den faldt ned i hans lomme.
+            I lommen lå et lille guldbånd. Lyden puttede sig i det. Mynte huskede pludselig, hvor hun havde set sådan et bånd. På en rød kælk!
+            På kælken sad tre små klokker med guldbånd. To af dem klingede. Den tredje var helt stille. Fnuller holdt vanten hen til den.
+            Bor du i klokken? spurgte Fnuller. Pling! Lyden hoppede hjem. Nu kunne alle tre klokker synge sammen. Men hvad skulle de synge?
+            Fnuller foreslog en sang om sokker. Mynte stemte på ost. Klokkerne fandt på en sang om en ost med sokker på alle sine små huller.
+            De inviterede alle til koncert. Mynte delte billetter ud af små kiks. Fnuller spiste sin billet ved en fejl og måtte tegne en ny på sin vante.
+            De tre klokker spillede, og alle vrikkede med tæerne. Til sidst lød tre små pling. Kan I huske, hvad det betyder? Pandekager! Og så blev der fest.
           selector:
             text:
               multiline: true
@@ -281,6 +417,23 @@ variables:
   hilsner: !input hilsner
   knapstart: >-
     {{ trigger is not defined or trigger.id | default(none) in [none, 'nisse_knap'] }}
+  knapleg: !input knapleg
+  morgenleg: !input morgenleg
+  menu: !input menu
+  skat: !input skat
+  sok: !input sok
+  tryk: !input tryk
+  knapper: !input startknapper
+  bogmaerke: !input bogmaerke
+  kapitler: !input kapitler
+  tidsbesoeg: "{{ trigger is defined and trigger.id | default('') == 'nisse_tidsplan' }}"
+  valg: >-
+    {% if tidsbesoeg %}lys
+    {% elif not knapstart %}{{ morgenleg }}
+    {% elif menu %}
+      {% set navne = {"lysløjer": "lys", "overrask mig": "overraskelse", "nissens morgenmad": "mad", "farvejagten": "farve", "nissedans": "dans", "nissen nyser": "nys", "dagens nissehistorie": "bog", "skattejagt": "skat", "den forsvundne sok": "sok", "trylleordet": "magi"} %}
+      {{ navne.get(states(menu) | lower | trim, 'ukendt') }}
+    {% else %}{{ knapleg }}{% endif %}
   valgte: !input lys
   tilladte: !input loejer
   afspilning: !input afspilning
@@ -334,16 +487,16 @@ conditions:
   - alias: Dine ekstra betingelser
     condition: and
     conditions: !input ekstra
-  - alias: Mindst én lampe er tilgængelig
+  - alias: Der er en lampe til lysløjer, eller der er valgt en nisseleg
     condition: template
     value_template: >-
-      {{ (valgte | select('is_state', 'on') | list | count > 0) or
+      {{ valg | default('lys') != 'lys' or (valgte | select('is_state', 'on') | list | count > 0) or
          (not kun_taendte and valgte | select('is_state', 'off') | list | count > 0) }}
 
 actions:
   - alias: Tjek kalenderen før både lys og tale
     if: >-
-      {{ (kalender or titel | trim) and not (manuel_uden_kalender and knapstart) }}
+      {{ (kalender or titel | trim) and not (manuel_uden_kalender and knapstart and valg != 'bog') }}
     then:
       - if: >-
           {{ not kalender or not (titel | trim) or states(kalender) not in ['on','off'] }}
@@ -408,16 +561,83 @@ actions:
            (['hop'] if mulige.daemp else []) }}
       kandidater: "{{ udvalg | select('in', tilladte) | list }}"
 
-  - if: "{{ kandidater | count == 0 }}"
+  - if: "{{ valg == 'lys' and kandidater | count == 0 }}"
     then:
       - stop: Ingen af de valgte løjer passer til de tilgængelige lamper lige nu.
 
   - alias: Vælg én tilfældig løje eller alle mulige løjer
     variables:
-      tidsbesoeg: "{{ trigger is defined and trigger.id | default('') == 'nisse_tidsplan' }}"
+      tale_ok: >-
+        {{ talevalg == 'altid' or (talevalg == 'morgen' and not tidsbesoeg)
+           or (talevalg == 'knap' and knapstart) }}
+      legescene: "{{ 'nisseleg_' ~ this.entity_id.split('.')[1] }}"
       program: >-
-        {{ kandidater if afspilning == 'alle' or (afspilning == 'manuel' and not tidsbesoeg)
+        {{ [] if valg != 'lys' else kandidater if afspilning == 'alle' or (afspilning == 'manuel' and not tidsbesoeg)
            else [kandidater | random] }}
+
+  - alias: Klargør én nisseleg uden at starte andre løjer
+    variables:
+      egnede: >-
+        {{ ['mad'] + (['dans'] if mulige.daemp else []) +
+           (['farve', 'nys'] if mulige.farve else []) }}
+      leg: "{{ (egnede | random) if valg == 'overraskelse' else valg }}"
+      magiknap: >-
+        {% if tryk %}{{ tryk }}
+        {% elif trigger is defined and trigger.id | default('') == 'nisse_knap' %}{{ trigger.entity_id }}
+        {% else %}{{ knapper | first | default('') }}{% endif %}
+      dag: "{{ now().date().isoformat() }}"
+      afsnit: "{{ kapitler.splitlines() | map('trim') | reject('equalto','') | list if leg == 'bog' else [] }}"
+      gemt: "{{ states(bogmaerke) if leg == 'bog' and bogmaerke else '' }}"
+      nummer: >-
+        {% set nr = gemt.split('|')[-1] | int(0) %}
+        {% set allerede = gemt.split('|')[0] == dag %}
+        {{ [afsnit | count, [1, nr + (0 if allerede else 1)] | max] | min }}
+      kulor: "{{ ['rød','grøn','blå'] | random if leg == 'farve' else 'rød' }}"
+      rgb: "{{ {'rød':[255,0,0], 'grøn':[0,255,0], 'blå':[0,0,255]}[kulor] }}"
+      legelys: >-
+        {% if leg in ['farve','nys','magi'] and mulige.farve %}{{ mulige.farve | random }}
+        {% elif leg == 'dans' and mulige.daemp %}{{ mulige.daemp | random }}
+        {% else %}{{ '' }}{% endif %}
+      legetekst: >-
+        {% if leg == 'mad' %}
+          {{ ['Godmorgen fra nissen. Jeg kom til at dække bord med en tandbørste. Hvad ville I bruge til at spise risengrød med?',
+              'Godmorgen fra nissen. Min pandekage ligner en elefant. Hvad skal jeg bruge til snablen? En banan eller en agurk?',
+              'Godmorgen fra nissen. Jeg har taget en havregrynshat på. Hvad mon en lille mus ville vælge til morgenmad?'] | random }}
+        {% elif leg == 'farve' %}
+          Nu skal vi på farvejagt. Lampen bliver {{ kulor }}. Kan I få øje på noget i samme farve? Peg på det, når I finder det.
+        {% elif leg == 'dans' %}
+          Vi skal danse som små pingviner. Armene ned langs siden. Vrik til den ene side, og så til den anden. Og nu en lille numsevrik!
+        {% elif leg == 'nys' %}
+          En lille fjer kilder mig på næsen. Jeg tror, jeg kommer til at nyse rødt. Et lille bitte atju!
+        {% elif leg == 'skat' and skat | trim %}
+          Jeg har gemt en lille skat. Her er jeres spor. {{ skat | trim }}
+        {% elif leg == 'sok' and sok | trim %}
+          Min ene sok er gået en tur uden mig. Vil I hjælpe med at finde den? {{ sok | trim }}
+        {% elif leg == 'bog' and nummer > 0 %}
+          {{ afsnit[nummer - 1] }}
+        {% elif leg == 'magi' %}
+          Vil I hjælpe mig med at trylle? Sig remsen sammen. Risengrød og pebernød, gør nu lampen julerød!
+        {% endif %}
+
+  - choose:
+      - conditions: "{{ leg == 'ukendt' }}"
+        sequence:
+          - stop: Vælg et gyldigt navn i dashboardets rullemenu.
+      - conditions: "{{ leg == 'bog' and (not bogmaerke or gemt == 'unavailable' or state_attr(bogmaerke,'max') | int(0) < 16 or not afsnit) }}"
+        sequence:
+          - stop: Vælg en tilgængelig teksthjælper med plads til mindst 16 tegn og mindst ét afsnit.
+      - conditions: "{{ leg in ['farve','dans','nys','magi'] and not legelys }}"
+        sequence:
+          - stop: Tænd en egnet lampe blandt de valgte lys først.
+      - conditions: "{{ leg == 'magi' and not magiknap }}"
+        sequence:
+          - stop: Vælg en startknap eller en hemmelig trylleknap.
+      - conditions: "{{ leg != 'lys' and not (legetekst | trim) }}"
+        sequence:
+          - stop: Legen mangler et spor eller en besked.
+      - conditions: "{{ leg != 'lys' and (not tale_ok or not hoejttaler or not stemme) }}"
+        sequence:
+          - stop: Vælg en højttaler og en stemme, og tillad tale ved denne start.
 
   - alias: Kør løjerne efter hinanden
     repeat:
@@ -545,11 +765,9 @@ actions:
                       - delay:
                           milliseconds: 400
 
-  - alias: Afslut med én valgfri nissehilsen
+  - alias: Afspil den valgte leg eller en almindelig nissehilsen
     if: >-
-      {{ (talevalg == 'altid' or (talevalg == 'morgen' and not tidsbesoeg)
-          or (talevalg == 'knap' and knapstart))
-         and hoejttaler and stemme and (hilsner | trim | length > 0)
+      {{ tale_ok and hoejttaler and stemme and (leg != 'lys' or hilsner | trim | length > 0)
          and states(hoejttaler) in ['idle', 'off']
          and not state_attr(hoejttaler, 'is_volume_muted')
          and state_attr(hoejttaler, 'volume_level') is number
@@ -558,7 +776,7 @@ actions:
       - variables:
           oprindelig: "{{ state_attr(hoejttaler, 'volume_level') | float(0) }}"
           loft: "{{ lydloft | float / 100 }}"
-          besked: "{{ hilsner.splitlines() | map('trim') | reject('equalto', '') | list | random }}"
+          besked: "{{ legetekst if leg != 'lys' else hilsner.splitlines() | map('trim') | reject('equalto', '') | list | random }}"
       - if: "{{ oprindelig > loft }}"
         then:
           - action: media_player.volume_set
@@ -589,6 +807,35 @@ actions:
             continue_on_timeout: true
           - if: "{{ wait.completed }}"
             then:
+              - alias: Lad lampen danse som en pingvin
+                if: "{{ leg == 'dans' and is_state(legelys, 'on') }}"
+                then:
+                  - variables:
+                      basis: "{{ state_attr(legelys, 'brightness') | int(120) }}"
+                      anden: "{{ basis - 48 if basis > 150 else basis + 48 }}"
+                  - action: scene.create
+                    data:
+                      scene_id: "{{ legescene }}"
+                      snapshot_entities: "{{ [legelys] }}"
+                  - repeat:
+                      for_each: "{{ [anden, basis, anden, basis, anden, basis] }}"
+                      sequence:
+                        - action: light.turn_on
+                          continue_on_error: true
+                          target:
+                            entity_id: "{{ legelys }}"
+                          data:
+                            brightness: "{{ repeat.item }}"
+                            transition: 1
+                        - delay:
+                            milliseconds: 1450
+                  - action: scene.turn_on
+                    target:
+                      entity_id: "{{ 'scene.' ~ legescene }}"
+                  - action: scene.delete
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ 'scene.' ~ legescene }}"
               - wait_template: "{{ states(hoejttaler) in ['idle', 'off'] }}"
                 timeout: "00:01:00"
                 continue_on_timeout: true
@@ -604,3 +851,49 @@ actions:
                       entity_id: "{{ hoejttaler }}"
                     data:
                       volume_level: "{{ oprindelig }}"
+              - if: "{{ wait.completed }}"
+                then:
+                  - alias: Gem kun et afsnit, der er spillet færdigt
+                    if: "{{ leg == 'bog' and gemt != (dag ~ '|' ~ nummer) }}"
+                    then:
+                      - action: input_text.set_value
+                        target:
+                          entity_id: "{{ bogmaerke }}"
+                        data:
+                          value: "{{ dag ~ '|' ~ nummer }}"
+
+                  - alias: Vent på den voksnes signal efter trylleremsen
+                    if: "{{ leg == 'magi' }}"
+                    then:
+                      - variables:
+                          klar: "{{ as_timestamp(now()) }}"
+                      - wait_template: >-
+                          {{ as_timestamp(states(magiknap), 0) > klar }}
+                        timeout: "00:01:00"
+                        continue_on_timeout: false
+
+                  - alias: Farvejagt, lille nys eller trylleord
+                    if: "{{ leg in ['farve','nys','magi'] and is_state(legelys, 'on') }}"
+                    then:
+                      - action: scene.create
+                        data:
+                          scene_id: "{{ legescene }}"
+                          snapshot_entities: "{{ [legelys] }}"
+                      - action: light.turn_on
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ legelys }}"
+                        data:
+                          rgb_color: "{{ rgb }}"
+                          transition: 2
+                      - delay:
+                          seconds: "{{ {'farve': 20, 'nys': 5, 'magi': 10}[leg] }}"
+                      - action: scene.turn_on
+                        target:
+                          entity_id: "{{ 'scene.' ~ legescene }}"
+                        data:
+                          transition: 2
+                      - action: scene.delete
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ 'scene.' ~ legescene }}"
