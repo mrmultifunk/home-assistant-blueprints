@@ -277,14 +277,30 @@ mellem kl. 16 og 20 med mindst 20 minutters mellemrum. Vælg **Kør handlinger**
 for at prøve en løje med det samme. Vælg helst individuelle lamper, så hver
 lampe får sin egen lysstyrke og farve tilbage.
 
-### Manuel start og morgenrutine (v1.1.0)
+### Hvor mange løjer pr. besøg? (v1.2.0)
+
+| Indstilling | Startknap, morgenrutine og Kør handlinger | Tilfældigt besøg |
+| --- | --- | --- |
+| Alle ved manuel start og morgenrutine (standard) | Alle valgte | Én tilfældig |
+| Alle valgte løjer ved hvert besøg | Alle valgte | Alle valgte |
+| Én tilfældig løje ved hvert besøg | Én tilfældig | Én tilfældig |
+
+Nissen går gennem **Nisseblink → Små fodspor → Nissen gaber → Julemagi**
+med to sekunders pause mellem løjerne. Fravalgte løjer og løjer, som
+lamperne ikke understøtter, springes over. Lyset gendannes undervejs.
+
+For at se alle fire kan du fx vælge to tændte lamper, hvoraf mindst én
+er en dæmpbar farvepære. Har du kun almindelige tænd/sluk-lamper, får
+du Nisseblink og Små fodspor.
+
+### Manuel start og morgenrutine
 
 **Start fra dashboardet**
 
 1. Gå til **Indstillinger → Enheder og tjenester → Hjælpere → Opret hjælper**.
 2. Vælg **Knap** og kald den fx **Væk nissen**.
 3. Åbn din automation, og vælg knappen under **Manuel start og morgenrutine → Startknap på dashboardet**.
-4. Gem automationen, og føj knappen til dit dashboard. Hvert tryk starter én løje hele året.
+4. Gem automationen, og føj knappen til dit dashboard. Knappen virker hele året.
 
 **Start, når I står op**
 
@@ -294,12 +310,13 @@ decemberindstillingen. Vælg gerne en hændelse, der kun sker én gang
 om morgenen. Undgå at bruge de lamper, som nissen selv styrer.
 
 Begge muligheder springer tidsrum, lodtrækning og minimumspause over.
-Ekstra betingelser og valget af lamper gælder stadig. En igangværende
-løje får lov at køre færdig, og tryk imens ignoreres. Sæt chancen til
+Ekstra betingelser og valget af lamper gælder stadig. Nye tryk ignoreres,
+indtil alle løjer i det igangværende besøg er færdige. Sæt chancen til
 **0 %**, hvis du vil slå tilfældige besøg fra.
 
-Har du allerede en automation fra v1.0, kan du genimportere blueprintet
-og åbne din eksisterende automation. Begge nye felter er valgfrie.
+Genimportér blueprintet for at opdatere en eksisterende automation.
+Vælg **Én tilfældig løje ved hvert besøg**, hvis du vil bevare adfærden
+fra v1.1.0.
 
 ## Version history
 
