@@ -264,6 +264,19 @@ the blueprint alone does not migrate already saved input values.
 - The restore delay defaults to zero to preserve existing behavior. Previous hour/minute/second duration values are still supported by the automation logic, but reselect a slider value when editing your automation.
 - If the climate device is still off after closing every window, inspect that automation's **Traces** (trigger, conditions, wait template and climate service call).
 
+## 🎅 Nisseløjer med lyset
+
+[Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
+
+Vælg de lamper, nissen må drille med. Nissen kan blinke med én lampe,
+gå fra lampe til lampe, dæmpe lyset eller skifte mellem rød og grøn.
+Efter hver løje gendanner nissen lampens tidligere tilstand.
+
+Som standard kommer nissen på tilfældige tidspunkter fra 1. til 24. december
+mellem kl. 16 og 20 med mindst 20 minutters mellemrum. Vælg **Kør handlinger**
+for at prøve en løje med det samme. Vælg helst individuelle lamper, så hver
+lampe får sin egen lysstyrke og farve tilbage.
+
 ## Version history
 
 See [CHANGELOG.md](CHANGELOG.md).

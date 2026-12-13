@@ -1,0 +1,255 @@
+blueprint:
+  name: "🎅 Nisseløjer med lyset · v1.0"
+  domain: automation
+  source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
+  homeassistant:
+    min_version: "2025.1.0"
+  description: |
+    Vælg de lamper, nissen må drille med. Vælg gerne enkelte lamper i den
+    rækkefølge, nissen skal gå gennem huset. En lysgruppe kan have medlemmer
+    med forskellig lysstyrke, som ikke kan genskabes ud fra gruppens tilstand.
+
+    Hvert minut trækker nissen lod, hvis betingelserne er opfyldt.
+    Med standardindstillingerne kan du forvente omkring to besøg på en aften.
+    Brug **Kør handlinger** for at prøve en tilfældig løje med det samme.
+    Det springer dato, tid, lodtrækning, pause og ekstra betingelser over.
+
+    Lad løjen køre færdig, så nissen kan stille lyset tilbage.
+  input:
+    lys:
+      name: Lys, som nissen må drille med
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: light
+    loejer:
+      name: Hvilke løjer må nissen lave?
+      description: Nissen vælger tilfældigt blandt de mulige løjer. Vælg mindst én.
+      default: [blink, spor, gab, jul]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: "Nisseblink – én lampe skifter kort mellem tændt og slukket"
+              value: blink
+            - label: "Små fodspor – 2 til 5 lamper blinker efter tur"
+              value: spor
+            - label: "Nissen gaber – en tændt dæmper går ned og op i styrke"
+              value: gab
+            - label: "Julemagi – en tændt farvepære skifter mellem rød og grøn"
+              value: jul
+    kun_taendte:
+      name: Dril kun med tændte lamper
+      description: Slå til, hvis nissen skal lade slukkede lamper være i fred.
+      default: false
+      selector:
+        boolean: {}
+    tidsplan:
+      name: Hvornår må nissen komme?
+      icon: mdi:calendar-clock
+      collapsed: true
+      input:
+        december:
+          name: Kun fra 1. til og med 24. december
+          default: true
+          selector:
+            boolean: {}
+        fra:
+          name: Fra kl.
+          default: "16:00:00"
+          selector:
+            time: {}
+        til:
+          name: Indtil kl.
+          default: "20:00:00"
+          selector:
+            time: {}
+        chance:
+          name: Chance for besøg pr. minut
+          description: "Ved 1 % går der i gennemsnit 100 minutter fra pausen slutter til næste besøg. Vælg 0 % for kun at køre manuelt."
+          default: 1
+          selector:
+            number:
+              min: 0
+              max: 10
+              step: 0.5
+              unit_of_measurement: "%"
+              mode: slider
+        pause:
+          name: Mindste pause mellem besøg
+          default: 20
+          selector:
+            number:
+              min: 0
+              max: 120
+              step: 5
+              unit_of_measurement: min
+              mode: slider
+        ekstra:
+          name: Ekstra betingelser
+          description: "Du kan fx kræve, at nogen er hjemme. Lad feltet stå tomt, hvis der ikke skal gælde andre betingelser."
+          default: []
+          selector:
+            condition: {}
+
+mode: single
+max_exceeded: silent
+triggers:
+  - trigger: time_pattern
+    minutes: "/1"
+
+variables:
+  valgte: !input lys
+  tilladte: !input loejer
+  kun_taendte: !input kun_taendte
+  december: !input december
+  chance: !input chance
+  pause: !input pause
+
+conditions:
+  - alias: Inden for tidsrummet
+    condition: time
+    after: !input fra
+    before: !input til
+  - alias: Julekalender
+    condition: template
+    value_template: "{{ not december or (now().month == 12 and now().day <= 24) }}"
+  - alias: Tid siden seneste besøg
+    condition: template
+    value_template: >-
+      {% set sidst = this.attributes.get('last_triggered') %}
+      {{ sidst is none or as_timestamp(now()) - as_timestamp(sidst) >= (pause | float * 60) }}
+  - alias: Lodtrækning
+    condition: template
+    value_template: "{{ (range(200) | random) < (chance | float * 2) }}"
+  - alias: Dine ekstra betingelser
+    condition: and
+    conditions: !input ekstra
+  - alias: Mindst én lampe er tilgængelig
+    condition: template
+    value_template: >-
+      {{ (valgte | select('is_state', 'on') | list | count > 0) or
+         (not kun_taendte and valgte | select('is_state', 'off') | list | count > 0) }}
+
+actions:
+  - alias: Find de tilgængelige lamper og deres funktioner
+    variables:
+      mulige: >-
+        {% set ns = namespace(alle=[], daemp=[], farve=[]) %}
+        {% for lys in valgte | unique %}
+          {% if is_state(lys, 'on') %}
+            {% set ns.alle = ns.alle + [lys] %}
+            {% if state_attr(lys, 'brightness') is number %}
+              {% set ns.daemp = ns.daemp + [lys] %}
+            {% endif %}
+            {% set modes = state_attr(lys, 'supported_color_modes') or [] %}
+            {% if modes | select('in', ['rgb', 'rgbw', 'rgbww', 'hs', 'xy']) | list | count > 0 %}
+              {% set ns.farve = ns.farve + [lys] %}
+            {% endif %}
+          {% elif not kun_taendte and is_state(lys, 'off') %}
+            {% set ns.alle = ns.alle + [lys] %}
+          {% endif %}
+        {% endfor %}
+        {{ dict(alle=ns.alle, daemp=ns.daemp, farve=ns.farve) }}
+      udvalg: >-
+        {{ (['blink'] if mulige.alle else []) +
+           (['spor'] if mulige.alle | count >= 2 else []) +
+           (['gab'] if mulige.daemp else []) +
+           (['jul'] if mulige.farve else []) }}
+      kandidater: "{{ udvalg | select('in', tilladte) | list }}"
+
+  - if: "{{ kandidater | count == 0 }}"
+    then:
+      - stop: Ingen af de valgte løjer passer til de tilgængelige lamper lige nu.
+
+  - alias: Vælg en løje og de lamper, der skal være med
+    variables:
+      loeje: "{{ kandidater | random }}"
+      rute: >-
+        {% if loeje == 'spor' %}
+          {% set antal = [5, mulige.alle | count] | min %}
+          {% set start = range(0, mulige.alle | count - antal + 1) | random %}
+          {% set spor = mulige.alle[start:start+antal] %}
+          {{ [spor, spor | reverse | list] | random }}
+        {% elif loeje == 'gab' %}
+          {{ [mulige.daemp | random] }}
+        {% elif loeje == 'jul' %}
+          {{ [mulige.farve | random] }}
+        {% else %}
+          {{ [mulige.alle | random] }}
+        {% endif %}
+      scene_navn: "{{ 'nisse_' ~ this.entity_id.split('.')[1] }}"
+
+  - alias: Dril med én lampe ad gangen
+    repeat:
+      for_each: "{{ rute }}"
+      sequence:
+        - variables:
+            lampe: "{{ repeat.item }}"
+            taendt: "{{ is_state(lampe, 'on') }}"
+        - if: "{{ taendt or (not kun_taendte and is_state(lampe, 'off') and loeje in ['blink', 'spor']) }}"
+          then:
+            - alias: Gem lampens tilstand lige inden løjen
+              action: scene.create
+              data:
+                scene_id: "{{ scene_navn }}"
+                snapshot_entities: "{{ [lampe] }}"
+            - choose:
+                - alias: Nissen gaber
+                  conditions: "{{ loeje == 'gab' }}"
+                  sequence:
+                    - repeat:
+                        for_each: [18, 55, 85, 40]
+                        sequence:
+                          - action: light.turn_on
+                            continue_on_error: true
+                            target:
+                              entity_id: "{{ lampe }}"
+                            data:
+                              brightness_pct: "{{ repeat.item }}"
+                              transition: 1
+                          - delay:
+                              milliseconds: 1300
+                - alias: Julemagi
+                  conditions: "{{ loeje == 'jul' }}"
+                  sequence:
+                    - repeat:
+                        for_each:
+                          - [255, 0, 0]
+                          - [0, 255, 0]
+                          - [255, 0, 0]
+                        sequence:
+                          - action: light.turn_on
+                            continue_on_error: true
+                            target:
+                              entity_id: "{{ lampe }}"
+                            data:
+                              rgb_color: "{{ repeat.item }}"
+                              transition: 1
+                          - delay:
+                              seconds: 2
+              default:
+                - alias: Nisseblink eller et enkelt fodspor
+                  action: "{{ 'light.turn_off' if taendt else 'light.turn_on' }}"
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ lampe }}"
+                - wait_template: "{{ is_state(lampe, 'off' if taendt else 'on') }}"
+                  timeout: "00:00:02"
+                  continue_on_timeout: true
+                - delay:
+                    milliseconds: "{{ 950 if loeje == 'spor' else 1600 }}"
+            - alias: Gendan lampen
+              action: scene.turn_on
+              target:
+                entity_id: "{{ 'scene.' ~ scene_navn }}"
+            - alias: Fjern den midlertidige scene
+              action: scene.delete
+              continue_on_error: true
+              target:
+                entity_id: "{{ 'scene.' ~ scene_navn }}"
+            - if: "{{ loeje == 'spor' }}"
+              then:
+                - delay:
+                    milliseconds: 400
