@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.0"
+  name: "🎅 Nisseløjer med lyset · v1.1.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -11,6 +11,11 @@ blueprint:
 
     Hvert minut trækker nissen lod, hvis betingelserne er opfyldt.
     Med standardindstillingerne kan du forvente omkring to besøg på en aften.
+    Under **Manuel start og morgenrutine** kan du vælge en knap eller en
+    anden udløser. Hver start giver én tilfældig løje. Tryk under en
+    igangværende løje ignoreres. Næste automatiske besøg venter mindst
+    den valgte pause.
+
     Brug **Kør handlinger** for at prøve en tilfældig løje med det samme.
     Det springer dato, tid, lodtrækning, pause og ekstra betingelser over.
 
@@ -45,6 +50,36 @@ blueprint:
       default: false
       selector:
         boolean: {}
+    start_nu:
+      name: Manuel start og morgenrutine
+      icon: mdi:gesture-tap-button
+      description: |
+        Begge muligheder springer tidsrum, lodtrækning og pause over.
+        Dine ekstra betingelser og dit valg af lamper gælder stadig.
+        Lad felterne stå tomme, hvis du kun vil bruge tidsplanen.
+      collapsed: true
+      input:
+        startknapper:
+          name: Startknap på dashboardet
+          description: |
+            Opret en knap under Indstillinger → Enheder og tjenester → Hjælpere.
+            Vælg den her, og føj den til dit dashboard. Et tryk starter én
+            løje hele året, også når chancen for tilfældige besøg er 0 %.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: input_button
+        morgenstart:
+          name: Andre udløsere, fx når I står op
+          description: |
+            Vælg fx en fysisk knap eller en tilstandsændring fra slukket til
+            tændt på en hjælper til jeres morgenrutine. Her gælder valget
+            af decemberdage stadig. Undgå lys, som nissen selv styrer.
+          default: []
+          selector:
+            trigger: {}
     tidsplan:
       name: Hvornår må nissen komme?
       icon: mdi:calendar-clock
@@ -67,7 +102,7 @@ blueprint:
             time: {}
         chance:
           name: Chance for besøg pr. minut
-          description: "Ved 1 % går der i gennemsnit 100 minutter fra pausen slutter til næste besøg. Vælg 0 % for kun at køre manuelt."
+          description: "Ved 1 % går der i gennemsnit 100 minutter fra pausen slutter til næste besøg. Vælg 0 % for at slå tilfældige besøg fra."
           default: 1
           selector:
             number:
@@ -98,6 +133,12 @@ max_exceeded: silent
 triggers:
   - trigger: time_pattern
     minutes: "/1"
+    id: nisse_tidsplan
+  - trigger: state
+    entity_id: !input startknapper
+    not_to: ["unknown", "unavailable"]
+    id: nisse_knap
+  - triggers: !input morgenstart
 
 variables:
   valgte: !input lys
@@ -108,21 +149,47 @@ variables:
   pause: !input pause
 
 conditions:
-  - alias: Inden for tidsrummet
-    condition: time
-    after: !input fra
-    before: !input til
-  - alias: Julekalender
-    condition: template
-    value_template: "{{ not december or (now().month == 12 and now().day <= 24) }}"
-  - alias: Tid siden seneste besøg
-    condition: template
-    value_template: >-
-      {% set sidst = this.attributes.get('last_triggered') %}
-      {{ sidst is none or as_timestamp(now()) - as_timestamp(sidst) >= (pause | float * 60) }}
-  - alias: Lodtrækning
-    condition: template
-    value_template: "{{ (range(200) | random) < (chance | float * 2) }}"
+  - alias: Start med en knap, en anden udløser eller tidsplanen
+    condition: or
+    conditions:
+      - alias: Et nyt tryk på en startknap
+        condition: template
+        value_template: >-
+          {{ trigger.id | default('') == 'nisse_knap'
+             and trigger.from_state is not none
+             and trigger.from_state.state != 'unavailable'
+             and trigger.to_state is not none
+             and trigger.to_state.state != trigger.from_state.state }}
+      - alias: Morgenrutine eller tilfældigt besøg
+        condition: and
+        conditions:
+          - alias: Julekalender
+            condition: template
+            value_template: "{{ not december or (now().month == 12 and now().day <= 24) }}"
+          - condition: or
+            conditions:
+              - alias: Valgfri udløser
+                condition: template
+                value_template: >-
+                  {{ trigger is defined and trigger.id is defined and
+                     trigger.id not in ['nisse_tidsplan', 'nisse_knap'] }}
+              - alias: Tidsplan med lodtrækning
+                condition: and
+                conditions:
+                  - condition: trigger
+                    id: nisse_tidsplan
+                  - alias: Inden for tidsrummet
+                    condition: time
+                    after: !input fra
+                    before: !input til
+                  - alias: Tid siden seneste besøg
+                    condition: template
+                    value_template: >-
+                      {% set sidst = this.attributes.get('last_triggered') %}
+                      {{ sidst is none or as_timestamp(now()) - as_timestamp(sidst) >= (pause | float * 60) }}
+                  - alias: Lodtrækning
+                    condition: template
+                    value_template: "{{ (range(200) | random) < (chance | float * 2) }}"
   - alias: Dine ekstra betingelser
     condition: and
     conditions: !input ekstra

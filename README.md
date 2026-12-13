@@ -277,6 +277,30 @@ mellem kl. 16 og 20 med mindst 20 minutters mellemrum. Vælg **Kør handlinger**
 for at prøve en løje med det samme. Vælg helst individuelle lamper, så hver
 lampe får sin egen lysstyrke og farve tilbage.
 
+### Manuel start og morgenrutine (v1.1.0)
+
+**Start fra dashboardet**
+
+1. Gå til **Indstillinger → Enheder og tjenester → Hjælpere → Opret hjælper**.
+2. Vælg **Knap** og kald den fx **Væk nissen**.
+3. Åbn din automation, og vælg knappen under **Manuel start og morgenrutine → Startknap på dashboardet**.
+4. Gem automationen, og føj knappen til dit dashboard. Hvert tryk starter én løje hele året.
+
+**Start, når I står op**
+
+Under **Andre udløsere** kan du fx vælge, at en hjælper for jeres
+morgenrutine skifter fra slukket til tændt. Denne udløser følger
+decemberindstillingen. Vælg gerne en hændelse, der kun sker én gang
+om morgenen. Undgå at bruge de lamper, som nissen selv styrer.
+
+Begge muligheder springer tidsrum, lodtrækning og minimumspause over.
+Ekstra betingelser og valget af lamper gælder stadig. En igangværende
+løje får lov at køre færdig, og tryk imens ignoreres. Sæt chancen til
+**0 %**, hvis du vil slå tilfældige besøg fra.
+
+Har du allerede en automation fra v1.0, kan du genimportere blueprintet
+og åbne din eksisterende automation. Begge nye felter er valgfrie.
+
 ## Version history
 
 See [CHANGELOG.md](CHANGELOG.md).
