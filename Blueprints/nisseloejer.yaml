@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.5.0"
+  name: "🎅 Nisseløjer med lyset · v1.6.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -42,7 +42,7 @@ blueprint:
       name: Højttaler og leg
       icon: mdi:speaker
       collapsed: true
-      description: Vælg hvornår nissen må tale, din højttaler og en dansk stemme. Prøv selv lyden først. Lydstyrken er begrænset til 15 % som standard.
+      description: Vælg hvornår nissen må tale, din højttaler og en dansk stemme. Prøv selv lyden først. Vælg evt. fast lydstyrke under Flere indstillinger.
       input:
         talevalg:
           name: Hvornår må nissen tale?
@@ -320,12 +320,20 @@ blueprint:
           default: []
           selector:
             condition: {}
-        lydloft:
-          name: Maksimal lydstyrke
+        fast_lydstyrke:
+          name: Fast lydstyrke ved tale
           description: |
-            Nissen skruer kun ned. Hvis lydstyrken er ukendt, eller
-            højttaleren er lydløs, springes talen over. Når afspilningen
-            er bekræftet afsluttet, forsøger nissen at gendanne lydstyrken.
+            Slå til for at skrue både op og ned til det valgte niveau, før nissen taler.
+            Slå fra for kun at bruge niveauet som et loft. Højttaleren skal være ledig
+            og have lyd på. Nissen forsøger at gendanne niveauet efter talen.
+          default: false
+          selector:
+            boolean: {}
+        lydloft:
+          name: Talelydstyrke
+          description: |
+            Prøv først med 15–20 %. Ved fast lydstyrke bruges det valgte niveau.
+            Ellers er det den maksimale lydstyrke. Prøv lyden uden børnene først.
           default: 15
           selector:
             number:
@@ -336,7 +344,7 @@ blueprint:
               mode: slider
         sprog:
           name: Sprogkode
-          description: Brug fx da til Google Translate, da-DK til en dansk cloudstemme eller et tomt felt for tjenestens standardsprog.
+          description: Brug fx da til Google Translate, da-DK til Google AI TTS eller et tomt felt for tjenestens standardsprog.
           default: "da"
           selector:
             text: {}
@@ -375,6 +383,7 @@ variables:
   stemme: !input stemme
   sprog: !input sprog
   lydloft: !input lydloft
+  fast_lydstyrke: !input fast_lydstyrke
   hilsner: !input hilsner
   knapstart: >-
     {{ trigger is not defined or trigger.id | default(none) in [none, 'nisse_knap'] }}
@@ -744,9 +753,11 @@ actions:
     then:
       - variables:
           oprindelig: "{{ state_attr(hoejttaler, 'volume_level') | float(0) }}"
-          loft: "{{ lydloft | float / 100 }}"
+          loft: "{{ [0.30, [0.05, lydloft | float(15) / 100] | max] | min }}"
+          juster: "{{ oprindelig > loft or (fast_lydstyrke and oprindelig < loft - 0.001) }}"
           besked: "{{ legetekst if leg != 'lys' else hilsner.splitlines() | map('trim') | reject('equalto', '') | list | random }}"
-      - if: "{{ oprindelig > loft }}"
+      - alias: Indstil lydstyrken og vent på højttalerens svar
+        if: "{{ juster }}"
         then:
           - action: media_player.volume_set
             continue_on_error: true
@@ -755,14 +766,17 @@ actions:
             data:
               volume_level: "{{ loft }}"
           - wait_template: >-
-              {{ 0 < state_attr(hoejttaler, 'volume_level') | float(0) <= loft + 0.001 }}
+              {% set niveau = state_attr(hoejttaler, 'volume_level') | float(0) %}
+              {{ 0 < niveau <= loft + 0.001 and (not fast_lydstyrke or niveau >= loft - 0.001) }}
             timeout: "00:00:05"
             continue_on_timeout: true
-      - alias: Tal kun ved bekræftet lav lydstyrke og ledig højttaler
+      - alias: Tal kun ved bekræftet lydstyrke og ledig højttaler
         if: >-
+          {% set niveau = state_attr(hoejttaler, 'volume_level') | float(0) %}
           {{ states(hoejttaler) in ['idle','off']
              and not state_attr(hoejttaler, 'is_volume_muted')
-             and 0 < state_attr(hoejttaler, 'volume_level') | float(0) <= loft + 0.001 }}
+             and 0 < niveau <= loft + 0.001
+             and (not fast_lydstyrke or niveau >= loft - 0.001) }}
         then:
           - action: tts.speak
             continue_on_error: true
@@ -809,10 +823,10 @@ actions:
                 timeout: "00:01:00"
                 continue_on_timeout: true
               - if: >-
-                  {{ wait.completed and oprindelig > loft
+                  {{ wait.completed and juster
                      and states(hoejttaler) in ['idle', 'off']
                      and not state_attr(hoejttaler, 'is_volume_muted')
-                     and (state_attr(hoejttaler, 'volume_level') | float(-1) - loft) | abs < 0.001 }}
+                     and (state_attr(hoejttaler, 'volume_level') | float(-1) - loft) | abs <= 0.001 }}
                 then:
                   - action: media_player.volume_set
                     continue_on_error: true
@@ -866,3 +880,18 @@ actions:
                         continue_on_error: true
                         target:
                           entity_id: "{{ 'scene.' ~ legescene }}"
+
+            else:
+              - alias: Hvis talen aldrig startede, fortryd en midlertidig forhøjelse
+                if: >-
+                  {{ juster and oprindelig < loft
+                     and states(hoejttaler) in ['idle','off']
+                     and not state_attr(hoejttaler, 'is_volume_muted')
+                     and (state_attr(hoejttaler, 'volume_level') | float(-1) - loft) | abs <= 0.001 }}
+                then:
+                  - action: media_player.volume_set
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ hoejttaler }}"
+                    data:
+                      volume_level: "{{ oprindelig }}"

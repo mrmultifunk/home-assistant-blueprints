@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.5.0
+### Kom i gang · v1.6.0
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne og gem. **Kør handlinger** starter et besøg med det samme.
@@ -282,7 +282,7 @@ the blueprint alone does not migrate already saved input values.
 | Starte når vi står op | Morgenrutine | En udløser og en leg. Husk at tillade tale om morgenen, hvis legen kræver det |
 | Holde lyset tændt | Lysløjer | Vælg kun Tæl nissens hop og en tændt dæmpbar lampe |
 
-**Tale er slået fra som standard.** Prøv lyden selv først. Nissen skruer kun ned før tale, som standard til højst 15 %. En Cast-højttaler kan også afspille en forbindelseslyd.
+**Tale er slået fra som standard.** Prøv lyden selv først. Som standard bruger nissen højst 15 % og skruer kun ned. Slå **Fast lydstyrke ved tale** til under **Flere indstillinger**, hvis et lavt musikniveau gør stemmen svær at høre. En Cast-højttaler kan også afspille en forbindelseslyd.
 
 ### Nissens dashboard
 
@@ -349,14 +349,30 @@ af overgange giver bløde skift. Lad børnene trykke på knappen og tælle med.
 
 **Tale**
 
-Under **Flere indstillinger** kan du ændre lydstyrke, sprogkode og nissens hilsner. Skriv én hilsen pr. linje.
+Under **Flere indstillinger** vælger du **Talelydstyrke** og **Fast lydstyrke ved tale**.
+Lad først en voksen afprøve niveauet i rummet. Brug fx 20 % som udgangspunkt, og justér efter behov.
 
-Tale er slået fra som standard. Højttaleren skal være ledig, og lydstyrken skal være kendt.
-Nissen skruer kun ned før talen, som standard til højst 15 %. Hvis afspilleren
-ikke bekræfter et lavt niveau, springes talen over. Når afspilleren har meldt
-afspilning og derefter er ledig igen, forsøger nissen at gendanne det oprindelige
-niveau, hvis ingen har ændret det i mellemtiden. Ved manglende status eller
-afspilningsfejl kan lydstyrken blive stående lavt.
+| Talelydstyrke sat til 20 % | Højttaler før tale | Under tale | Efter tale |
+| --- | --- | --- | --- |
+| Fast lydstyrke slået fra | 5 % | 5 % | 5 % |
+| Fast lydstyrke slået til | 5 % | 20 % | 5 % |
+| Begge indstillinger | 60 % | 20 % | 60 % |
+
+Højttaleren skal være ledig. Nissen respekterer lydløs, 0 %, ukendt lydstyrke og pauset musik.
+Hvis højttaleren ikke bekræfter et passende niveau inden for fem sekunder, springes talen over.
+Efter bekræftet afspilning og afslutning gendannes det tidligere niveau, hvis højttaleren stadig
+står på det niveau, nissen valgte. Ved manglende status eller afbrydelse kan lydstyrken blive stående
+på taleniveauet. En fast indstilling på højttaleren kan stadig opleves forskelligt fra stemme til stemme.
+
+Her er et eksempel til Google AI TTS under `use_blueprint.input`. Brug `da` i stedet for `da-DK` til Google Translate.
+
+```yaml
+sprog: da-DK
+fast_lydstyrke: true
+lydloft: 20
+```
+
+Du kan også ændre nissens egne hilsner under **Flere indstillinger**. Skriv én hilsen pr. linje.
 
 **Hvor mange løjer pr. besøg?**
 
