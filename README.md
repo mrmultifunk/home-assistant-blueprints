@@ -268,25 +268,37 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-Vælg de lamper, nissen må drille med. Nissen kan blinke med én lampe,
-gå fra lampe til lampe, dæmpe lyset eller skifte mellem rød og grøn.
-Efter hver løje gendanner nissen lampens tidligere tilstand.
+### Kom i gang · v1.5.0
 
-Som standard kommer nissen på tilfældige tidspunkter fra 1. til 24. december
-mellem kl. 16 og 20 med mindst 20 minutters mellemrum. Vælg **Kør handlinger**
-for at prøve en løje med det samme. Vælg helst individuelle lamper, så hver
-lampe får sin egen lysstyrke og farve tilbage.
+1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
+2. Vælg lamperne og gem. **Kør handlinger** starter et besøg med det samme.
+3. Nissen kommer som standard cirka to gange pr. aften 1.–24. december kl. 16–20. Ønsker du kun manuel start, så sæt chancen til 0 % under **Tidspunkter og hyppighed** og lad morgenrutinen stå tom.
 
-### Otte nisselege med tale · v1.4.0
+| Jeg vil gerne … | Åbn | Vælg |
+| --- | --- | --- |
+| Kun have besøg under en bestemt aftale | Kalender | Kalender og aftalens fulde titel |
+| Prøve en Nest Mini | Højttaler og leg | Kun når jeg selv starter, højttaler og en dansk stemme, fx Google Translate |
+| Lade nissen vælge en leg | Højttaler og leg | Overrask mig |
+| Starte når vi står op | Morgenrutine | En udløser og en leg. Husk at tillade tale om morgenen, hvis legen kræver det |
+| Holde lyset tændt | Lysløjer | Vælg kun Tæl nissens hop og en tændt dæmpbar lampe |
 
-Genimportér blueprintet og åbn din eksisterende automation. **Lysløjer** er stadig standarden. Du kan vælge én leg til startknappen og en anden til morgenrutinen. En leg har sin egen tekst og erstatter de almindelige lysløjer ved den start. Tilfældige besøg fortsætter som før.
+**Tale er slået fra som standard.** Prøv lyden selv først. Nissen skruer kun ned før tale, som standard til højst 15 %. En Cast-højttaler kan også afspille en forbindelseslyd.
 
-**Første prøve**
+### Nissens dashboard
 
-1. Vælg højttaler og tekst til tale under **Nissehilsen på højttaleren**. Brug fx Google Translate med `da`. Vælg **Kun ved startknap og Kør handlinger** og prøv lyden selv ved lav styrke.
-2. Vælg **Nissens morgenmad** under **Nisselege med tale → Startknap og Kør handlinger**. Gem, og tryk på din startknap. Et eventuelt kalenderfilter gælder fortsat.
-3. For at bruge en leg om morgenen skal du både vælge en udløser under **Manuel start og morgenrutine** og tillade tale ved morgenrutinen. Prøv fx **Dagens nissehistorie**.
-4. Hvis du kun ønsker besøg, som I selv starter, så sæt chancen til 0 % og lad morgenudløserne stå tomme.
+[Kopiér kortet med seks knapper](Dashboard/nissens_dashboard.yaml) · [Åbn som rå YAML](https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/main/Dashboard/nissens_dashboard.yaml)
+
+Kortet bruger Home Assistants indbyggede knapper og kræver ingen hjælpere.
+
+1. Find automationens entitets-id. Er det `automation.nisse`, passer kortet allerede. Ellers skal du erstatte alle seks forekomster af `automation.nisse` i kortet med dit eget id.
+2. Redigér dashboardet, vælg **Tilføj kort → Manuelt**, indsæt hele kortet og gem.
+
+**Lysløjer** virker uden tale. **Overrask mig**, **Nissens morgenmad**, **Farvejagten**, **Nissedans** og **Nissen nyser** kræver, at manuel tale er tilladt. Knapperne følger kalenderen og ekstra betingelser og virker kun, når automationen er slået til. De vælger legen direkte uden at ændre din morgenrutine.
+
+<details>
+<summary>Alle otte lege, bogmærket og trylleordet</summary>
+
+Under **Højttaler og leg** kan du vælge, hvad din egen startknap og **Kør handlinger** starter. Skattejagt, sok og trylleord kræver forberedelse og kan kun vælges ved manuel start. Udfyld felterne under **Skattejagt, sok og trylleord**. Brug **Dagens nissehistorie** til bogmærket.
 
 | Leg | Hvad sker der? | Hvad skal være klar? |
 | --- | --- | --- |
@@ -311,9 +323,67 @@ Opret en tom teksthjælper under **Indstillinger → Enheder og tjenester → Hj
 
 Hvis du har valgt et kalenderfilter, gælder det altid for historien, også ved manuel start. Lad sidste afsnit stå for at høre det igen, eller tøm hjælperen for at begynde forfra. Du kan erstatte historien med din egen, ét kort afsnit pr. linje.
 
+</details>
+
+<details>
+<summary>Kalender, lyde og lysløjer</summary>
+
+**Kalender**
+
+Vælg en kalender og skriv hele titlen på en begivenhed, fx `Familieweekend`.
+Nissen kommer kun, mens aftalen er i gang. Nissen ignorerer store og små
+bogstaver samt mellemrum i starten og slutningen. Alle overlappende aftaler
+tjekkes, inklusive heldagsaftaler og flerdagesaftaler. En aftale, der slutter
+fredag kl. 15, tillader ikke et besøg kl. 15 eller senere.
+
+- Lad begge felter stå tomme for at slå filteret fra. En ufuldstændig opsætning eller en utilgængelig kalender blokerer besøget.
+- Kalenderen skal understøtte `calendar.get_events`. Filteret tjekkes ved starten af besøget, også ved **Kør handlinger**.
+- Du kan undtage startknappen og **Kør handlinger**. Historien, morgenrutinen og tilfældige besøg følger stadig kalenderen.
+- En aftale starter ikke i sig selv et besøg. Tidsplanen og eventuelle andre betingelser gælder fortsat.
+
+**Tæl nissens hop**
+
+Vælg en tændt, dæmpbar lampe og kun **Tæl nissens hop**. Lampen ændrer
+lysstyrke og vender tilbage 1–3 gange uden at slukke. Lamper med understøttelse
+af overgange giver bløde skift. Lad børnene trykke på knappen og tælle med.
+
+**Tale**
+
+Under **Flere indstillinger** kan du ændre lydstyrke, sprogkode og nissens hilsner. Skriv én hilsen pr. linje.
+
+Tale er slået fra som standard. Højttaleren skal være ledig, og lydstyrken skal være kendt.
+Nissen skruer kun ned før talen, som standard til højst 15 %. Hvis afspilleren
+ikke bekræfter et lavt niveau, springes talen over. Når afspilleren har meldt
+afspilning og derefter er ledig igen, forsøger nissen at gendanne det oprindelige
+niveau, hvis ingen har ændret det i mellemtiden. Ved manglende status eller
+afspilningsfejl kan lydstyrken blive stående lavt.
+
+**Hvor mange løjer pr. besøg?**
+
+| Indstilling | Startknap, morgenrutine og Kør handlinger | Tilfældigt besøg |
+| --- | --- | --- |
+| Alle ved manuel start og morgenrutine (standard) | Alle valgte | Én tilfældig |
+| Alle valgte løjer ved hvert besøg | Alle valgte | Alle valgte |
+| Én tilfældig løje ved hvert besøg | Én tilfældig | Én tilfældig |
+
+Nissen går gennem **Nisseblink → Små fodspor → Nissen gaber → Julemagi → Tæl nissens hop**
+med to sekunders pause mellem løjerne. Fravalgte løjer og løjer, som
+lamperne ikke understøtter, springes over. Lyset gendannes undervejs.
+
+For at se alle fem kan du fx vælge to tændte lamper, hvoraf mindst én
+er en dæmpbar farvepære. Har du kun almindelige tænd/sluk-lamper, får
+du Nisseblink og Små fodspor.
+
+</details>
+
+<details>
+<summary>Egne startknapper og rullemenu</summary>
+
+Bruger du allerede knaphjælpere, kan du beholde dem. De findes nu under **Flere indstillinger → Egne startknapper**. Din startknap springer tidsrum, lodtrækning og minimumspause over. Et nyt tryk under et besøg ignoreres, bortset fra signalet i Trylleordet.
+
 **Valgfri menu på dashboardet**
 
-Opret en hjælper af typen Rullemenu med disse valg, eller kun dem, du vil bruge. Vælg den i blueprintet under **Valgfri rullemenu på dashboardet**. Tilføj menuen og din startknap til dashboardet. Et menuskift alene starter ingen leg.
+Opret en hjælper af typen Rullemenu med disse valg, eller kun dem, du vil bruge. Vælg den i blueprintet under **Flere indstillinger → Egen rullemenu**. Tilføj menuen og din startknap til dashboardet. Et menuskift alene starter ingen leg.
 
 ```text
 Lysløjer
@@ -345,82 +415,7 @@ entities:
 
 Menuen styrer kun den manuelle start. Uden en menu bruger nissen det faste valg i automationen. Hvis en leg ikke går i gang, kan du tjekke automationens spor, kalenderfilteret, tilladelsen til tale og om højttaleren er ledig.
 
-### Kalender, nissehilsen og tælleleg
-
-De tre nye funktioner er valgfrie. Genimportér blueprintet og åbn din eksisterende automation for at bruge dem.
-
-**Kalender**
-
-Vælg en kalender og skriv hele titlen på en begivenhed, fx `Familieweekend`.
-Nissen kommer kun, mens aftalen er i gang. Nissen ignorerer store og små
-bogstaver samt mellemrum i starten og slutningen. Alle overlappende aftaler
-tjekkes, inklusive heldagsaftaler og flerdagesaftaler. En aftale, der slutter
-fredag kl. 15, tillader ikke et besøg kl. 15 eller senere.
-
-- Lad begge felter stå tomme for at slå filteret fra. En ufuldstændig opsætning eller en utilgængelig kalender blokerer besøget.
-- Kalenderen skal understøtte `calendar.get_events`. Filteret tjekkes ved starten af besøget, også ved **Kør handlinger**.
-- Du kan undtage startknappen og **Kør handlinger**. Historien, morgenrutinen og tilfældige besøg følger stadig kalenderen.
-- En aftale starter ikke i sig selv et besøg. Tidsplanen og eventuelle andre betingelser gælder fortsat.
-
-**Tæl nissens hop**
-
-Vælg en tændt, dæmpbar lampe og kun **Tæl nissens hop**. Lampen ændrer
-lysstyrke og vender tilbage 1–3 gange uden at slukke. Lamper med understøttelse
-af overgange giver bløde skift. Lad børnene trykke på knappen og tælle med.
-
-**Nissehilsen på højttaleren**
-
-1. Vælg **Kun ved startknap og Kør handlinger** til den første prøve.
-2. Vælg højttaler, tekst til tale-tjeneste og sprogkode. Brug fx `da` med Google Translate.
-3. Skriv én kort besked pr. linje. Efter lysløjerne læses én tilfældig linje op. Til tællelegen kan du fx bruge “Hvor mange hop talte I? Vis mig det med fingrene!”
-4. Test selv ved lav lydstyrke først. En Cast-højttaler kan også afspille en forbindelseslyd.
-
-Tale er slået fra som standard. Højttaleren skal være ledig, og lydstyrken skal være kendt.
-Nissen skruer kun ned før talen, som standard til højst 15 %. Hvis afspilleren
-ikke bekræfter et lavt niveau, springes talen over. Når afspilleren har meldt
-afspilning og derefter er ledig igen, forsøger nissen at gendanne det oprindelige
-niveau, hvis ingen har ændret det i mellemtiden. Ved manglende status eller
-afspilningsfejl kan lydstyrken blive stående lavt.
-
-### Hvor mange løjer pr. besøg?
-
-| Indstilling | Startknap, morgenrutine og Kør handlinger | Tilfældigt besøg |
-| --- | --- | --- |
-| Alle ved manuel start og morgenrutine (standard) | Alle valgte | Én tilfældig |
-| Alle valgte løjer ved hvert besøg | Alle valgte | Alle valgte |
-| Én tilfældig løje ved hvert besøg | Én tilfældig | Én tilfældig |
-
-Nissen går gennem **Nisseblink → Små fodspor → Nissen gaber → Julemagi → Tæl nissens hop**
-med to sekunders pause mellem løjerne. Fravalgte løjer og løjer, som
-lamperne ikke understøtter, springes over. Lyset gendannes undervejs.
-
-For at se alle fem kan du fx vælge to tændte lamper, hvoraf mindst én
-er en dæmpbar farvepære. Har du kun almindelige tænd/sluk-lamper, får
-du Nisseblink og Små fodspor.
-
-### Manuel start og morgenrutine
-
-**Start fra dashboardet**
-
-1. Gå til **Indstillinger → Enheder og tjenester → Hjælpere → Opret hjælper**.
-2. Vælg **Knap** og kald den fx **Væk nissen**.
-3. Åbn din automation, og vælg knappen under **Manuel start og morgenrutine → Startknap på dashboardet**.
-4. Gem automationen, og føj knappen til dit dashboard. Knappen virker hele året.
-
-**Start, når I står op**
-
-Under **Andre udløsere** kan du fx vælge, at en hjælper for jeres
-morgenrutine skifter fra slukket til tændt. Denne udløser følger
-decemberindstillingen. Vælg gerne en hændelse, der kun sker én gang
-om morgenen. Undgå at bruge de lamper, som nissen selv styrer.
-
-Begge muligheder springer tidsrum, lodtrækning og minimumspause over.
-Ekstra betingelser og valget af lamper gælder stadig. Nye tryk ignoreres,
-indtil alle løjer i det igangværende besøg er færdige. Sæt chancen til
-**0 %**, hvis du vil slå tilfældige besøg fra.
-
-Vælg **Én tilfældig løje ved hvert besøg**, hvis du vil bevare adfærden
-fra v1.1.0.
+</details>
 
 ## Version history
 

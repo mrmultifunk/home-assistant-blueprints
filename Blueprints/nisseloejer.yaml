@@ -1,91 +1,29 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.4.0"
+  name: "🎅 Nisseløjer med lyset · v1.5.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
     min_version: "2025.1.0"
   description: |
-    Vælg de lamper, nissen må drille med. Vælg gerne enkelte lamper i den
-    rækkefølge, nissen skal gå gennem huset. En lysgruppe kan have medlemmer
-    med forskellig lysstyrke, som ikke kan genskabes ud fra gruppens tilstand.
+    **Vælg lys og gem.** Nissen kommer cirka to gange pr. aften 1.–24. december kl. 16–20. Prøv med **Kør handlinger**.
 
-    Hvert minut trækker nissen lod, hvis betingelserne er opfyldt.
-    Med standardindstillingerne kan du forvente omkring to besøg på en aften.
-    Under **Manuel start og morgenrutine** kan du vælge en knap eller en
-    anden udløser. Som standard giver et tryk eller en morgenstart alle
-    valgte løjer efter hinanden. Et tilfældigt besøg giver én løje.
-    Nissen holder to sekunders pause mellem løjerne og ignorerer nye
-    tryk, indtil besøget er slut.
+    Vil du begrænse besøgene til en bestemt aftale? Åbn **Kalender**.
+    Vil du lege med lyd? Åbn **Højttaler og leg**. Tale er slået fra som standard.
 
-    Brug **Kør handlinger** for at prøve en manuel start med det samme.
-    Det springer dato, tid, lodtrækning, pause og ekstra betingelser over.
-
-    Et kalenderfilter gælder også ved manuel start, medmindre du vælger
-    en undtagelse. Tale og tællelegen er valgfrie og slået fra som standard.
-
-    Under **Nisselege med tale** kan du vælge fx en farvejagt eller en
-    historie i stedet for lysløjerne. Overrask mig vælger mellem morgenmad,
-    farvejagt, dans og nys ud fra de tændte lamper. Husk at tillade tale.
-
-    Lad løjen køre færdig, så nissen kan stille lyset tilbage.
+    [Hent seks knapper til dashboardet](https://github.com/mrmultifunk/home-assistant-blueprints#nissens-dashboard)
   input:
     lys:
-      name: Lys, som nissen må drille med
+      name: Hvilke lamper må nissen bruge?
       selector:
         entity:
           multiple: true
           filter:
             - domain: light
-    loejer:
-      name: Hvilke løjer må nissen lave?
-      description: Vælg mindst én. Prøv kun Tæl nissens hop for en rolig leg uden sluk eller farveskift.
-      default: [blink, spor, gab, jul]
-      selector:
-        select:
-          multiple: true
-          options:
-            - label: "Nisseblink – én lampe skifter kort mellem tændt og slukket"
-              value: blink
-            - label: "Små fodspor – 2 til 5 lamper blinker efter tur"
-              value: spor
-            - label: "Nissen gaber – en tændt dæmper går ned og op i styrke"
-              value: gab
-            - label: "Julemagi – en tændt farvepære skifter mellem rød og grøn"
-              value: jul
-            - label: "Tæl nissens hop – en tændt lampe skifter blødt i styrke 1–3 gange"
-              value: hop
-    afspilning:
-      name: Hvor mange løjer pr. besøg?
-      description: |
-        Alle valgte løjer kører én gang hver i rækkefølgen ovenfor.
-        For at se alle løjerne skal du vælge mindst to tilgængelige lamper.
-        En af dem skal være en tændt, dæmpbar farvepære, eller du kan
-        bruge en tændt dæmper og en tændt farvepære hver for sig.
-      default: manuel
-      selector:
-        select:
-          mode: dropdown
-          options:
-            - label: "Alle ved manuel start og morgenrutine, én ved tilfældige besøg"
-              value: manuel
-            - label: "Alle valgte løjer ved hvert besøg"
-              value: alle
-            - label: "Én tilfældig løje ved hvert besøg"
-              value: enkelt
-    kun_taendte:
-      name: Dril kun med tændte lamper
-      description: Slå til, hvis nissen skal lade slukkede lamper være i fred.
-      default: false
-      selector:
-        boolean: {}
     kalenderfilter:
-      name: Kalender – hvornår må nissen komme?
+      name: Kalender
       icon: mdi:calendar-check
       collapsed: true
-      description: |
-        Udfyld begge felter for kun at få besøg, mens en bestemt begivenhed
-        er i gang. Lad begge stå tomme for at slå filteret fra.
-        Filteret gælder også tale, startknappen og Kør handlinger.
+      description: Udfyld begge felter for kun at få besøg, mens aftalen er i gang. Lad begge være tomme for at tillade alle dage i tidsplanen.
       input:
         kalender:
           name: Kalender
@@ -95,29 +33,16 @@ blueprint:
               filter:
                 - domain: calendar
         titel:
-          name: Begivenhedens titel
-          description: |
-            Skriv hele titlen, fx Familieweekend. Store og små bogstaver
-            er ligegyldige. Heldagsaftaler og flerdagesaftaler tæller med.
-            Ved manglende oplysninger eller kalenderfejl bliver nissen hjemme.
+          name: Hvad hedder aftalen?
+          description: Skriv hele titlen, fx Familieweekend. Også heldagsaftaler tæller med.
           default: ""
           selector:
             text: {}
-        manuel_uden_kalender:
-          name: Tillad startknap og Kør handlinger uden for kalenderen
-          description: Morgenrutinen og tilfældige besøg følger altid et aktivt filter.
-          default: false
-          selector:
-            boolean: {}
     nissestemme:
-      name: Nissehilsen på højttaleren
-      icon: mdi:account-voice
+      name: Højttaler og leg
+      icon: mdi:speaker
       collapsed: true
-      description: |
-        Efter almindelige lysløjer siger nissen én kort hilsen. En valgt nisseleg har sin egen tekst. Start gerne med
-        knappen, så børnene selv bestemmer, hvornår nissen taler.
-        Prøv først lyden alene. En Cast-højttaler kan også afspille en
-        forbindelseslyd. Musik og pauset afspilning får lov at være i fred.
+      description: Vælg hvornår nissen må tale, din højttaler og en dansk stemme. Prøv selv lyden først. Lydstyrken er begrænset til 15 % som standard.
       input:
         talevalg:
           name: Hvornår må nissen tale?
@@ -128,73 +53,31 @@ blueprint:
               options:
                 - label: "Ingen tale"
                   value: aldrig
-                - label: "Kun ved startknap og Kør handlinger"
+                - label: "Kun når jeg selv starter"
                   value: knap
-                - label: "Også ved morgenrutinen og andre udløsere"
+                - label: "Når jeg selv starter og ved morgenrutinen"
                   value: morgen
                 - label: "Ved alle besøg, også tilfældige"
                   value: altid
         hoejttaler:
           name: Højttaler
-          description: Vælg én højttaler, fx en Nest Mini i køkkenet.
+          description: Fx din Nest Mini i køkkenet.
           default: ""
           selector:
             entity:
               filter:
                 - domain: media_player
         stemme:
-          name: Tekst til tale
-          description: Vælg en tekst til tale-tjeneste, som understøtter dansk.
+          name: Stemme
+          description: Vælg fx Google Translate. Sprogkoden er sat til da.
           default: ""
           selector:
             entity:
               filter:
                 - domain: tts
-        sprog:
-          name: Sprogkode
-          description: Brug fx da til Google Translate, da-DK til en dansk cloudstemme eller et tomt felt for tjenestens standardsprog.
-          default: "da"
-          selector:
-            text: {}
-        lydloft:
-          name: Maksimal lydstyrke
-          description: |
-            Nissen skruer kun ned. Hvis lydstyrken er ukendt, eller
-            højttaleren er lydløs, springes talen over. Når afspilningen
-            er bekræftet afsluttet, forsøger nissen at gendanne lydstyrken.
-          default: 15
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 1
-              unit_of_measurement: "%"
-              mode: slider
-        hilsner:
-          name: Hvad skal nissen sige?
-          description: Skriv én kort hilsen pr. linje. Nissen vælger en tilfældig linje.
-          default: |-
-            Hej fra nissen. Jeg kom til at tage to venstresokker på. Nu går jeg rundt i ring!
-            Hej fra nissen. Jeg har opfundet en ny dans. Kan I vrikke med næsen og stå på ét ben?
-            Hej fra nissen. Min hue er blevet til en sovepose for en lille mandel.
-            Hej fra nissen. Kan I sige risengrød med tungen helt ude af munden?
-            Hej fra nissen. Jeg ville bage en rund småkage. Den blev til en kartoffel!
-            Hej fra nissen. Hvad kalder man et rensdyr i nattøj? Et pyjamasdyr!
-          selector:
-            text:
-              multiline: true
-    lege:
-      name: Nisselege med tale
-      icon: mdi:teddy-bear
-      collapsed: true
-      description: |
-        Vælg én leg pr. start. Den erstatter de sædvanlige lysløjer og
-        nissehilsnen ved den start. Tilfældige besøg følger stadig tidsplanen.
-        Vælg højttaler, stemme og tillad tale for den ønskede start under
-        **Nissehilsen på højttaleren**. Start med en lydprøve uden børnene.
-      input:
         knapleg:
-          name: Startknap og Kør handlinger
+          name: Hvad skal startknappen og Kør handlinger gøre?
+          description: Prøv Overrask mig for en leg med tale. Knapperne på dashboardkortet vælger selv legen.
           default: lys
           selector:
             select:
@@ -220,9 +103,20 @@ blueprint:
                   value: sok
                 - label: "Trylleordet"
                   value: magi
+    morgen:
+      name: Morgenrutine
+      icon: mdi:weather-sunset-up
+      collapsed: true
+      description: Lad felterne stå, hvis I selv vil starte. En morgenleg med tale kræver, at tale ved morgenrutinen er slået til under Højttaler og leg.
+      input:
+        morgenstart:
+          name: Hvornår står I op?
+          description: Vælg fx et tidspunkt eller en morgenknap. Brug en udløser, der kun aktiveres én gang om morgenen.
+          default: []
+          selector:
+            trigger: {}
         morgenleg:
-          name: Morgenrutine og andre udløsere
-          description: Husk at tillade tale ved morgenrutinen. Forberedte lege er kun til manuel start.
+          name: Hvad skal nissen lave om morgenen?
           default: lys
           selector:
             select:
@@ -242,17 +136,97 @@ blueprint:
                   value: nys
                 - label: "Dagens nissehistorie"
                   value: bog
-        menu:
-          name: Valgfri rullemenu på dashboardet
-          description: |
-            Vælg en rullemenuhjælper for at skifte leg uden at redigere automationen.
-            Brug navnene i README. Vælg en leg, og tryk derefter på startknappen.
-            Menuen erstatter kun det manuelle valg ovenfor.
-          default: ""
+    tidsplan:
+      name: Tidspunkter og hyppighed
+      icon: mdi:calendar-clock
+      collapsed: true
+      description: Vil du kun selv starte nissen? Sæt chancen til 0 % og lad morgenrutinen være tom.
+      input:
+        december:
+          name: Kun fra 1. til og med 24. december
+          default: true
           selector:
-            entity:
-              filter:
-                - domain: input_select
+            boolean: {}
+        fra:
+          name: Fra kl.
+          default: "16:00:00"
+          selector:
+            time: {}
+        til:
+          name: Indtil kl.
+          default: "20:00:00"
+          selector:
+            time: {}
+        chance:
+          name: Chance for besøg pr. minut
+          description: 1 % giver normalt cirka to besøg på fire timer. 0 % slår tilfældige besøg fra.
+          default: 1
+          selector:
+            number:
+              min: 0
+              max: 10
+              step: 0.5
+              unit_of_measurement: "%"
+              mode: slider
+        pause:
+          name: Mindste pause mellem besøg
+          default: 20
+          selector:
+            number:
+              min: 0
+              max: 120
+              step: 5
+              unit_of_measurement: min
+              mode: slider
+    lysvalg:
+      name: Lysløjer
+      icon: mdi:lightbulb-group
+      collapsed: true
+      description: Nissen springer løjer over, hvis lamperne ikke understøtter dem. Vælg helst individuelle lamper, så hver lampe kan få sin egen indstilling tilbage.
+      input:
+        loejer:
+          name: Hvilke løjer må nissen lave?
+          description: Vælg mindst én. Prøv kun Tæl nissens hop for en rolig leg uden sluk eller farveskift.
+          default: [blink, spor, gab, jul]
+          selector:
+            select:
+              multiple: true
+              options:
+                - label: "Nisseblink – én lampe skifter kort mellem tændt og slukket"
+                  value: blink
+                - label: "Små fodspor – 2 til 5 lamper blinker efter tur"
+                  value: spor
+                - label: "Nissen gaber – en tændt dæmper går ned og op i styrke"
+                  value: gab
+                - label: "Julemagi – en tændt farvepære skifter mellem rød og grøn"
+                  value: jul
+                - label: "Tæl nissens hop – en tændt lampe skifter blødt i styrke 1–3 gange"
+                  value: hop
+        afspilning:
+          name: Hvor mange lysløjer ad gangen?
+          default: manuel
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: "Alle ved manuel start og morgenrutine, én ved tilfældige besøg"
+                  value: manuel
+                - label: "Alle valgte løjer ved hvert besøg"
+                  value: alle
+                - label: "Én tilfældig løje ved hvert besøg"
+                  value: enkelt
+        kun_taendte:
+          name: Dril kun med tændte lamper
+          description: Slå til, hvis nissen skal lade slukkede lamper være i fred.
+          default: false
+          selector:
+            boolean: {}
+    forbered:
+      name: Skattejagt, sok og trylleord
+      icon: mdi:gift-outline
+      collapsed: true
+      description: Vælg legen under Højttaler og leg, når du har gjort den klar. Disse tre lege starter kun manuelt.
+      input:
         skat:
           name: Skattejagt – dit spor
           description: Gem en overraskelse og skriv et kort spor til et sted, børnene let kan nå. Et tomt felt stopper legen.
@@ -280,15 +254,11 @@ blueprint:
       name: Dagens nissehistorie
       icon: mdi:book-open-page-variant
       collapsed: true
-      description: |
-        Vælg Dagens nissehistorie under Nisselege med tale. Opret én tom
-        teksthjælper, så nissen husker, hvor I er nået til. Der kommer højst
-        ét nyt afsnit pr. dag. Kalenderfilteret gælder også ved manuel start,
-        selv hvis du har tilladt en undtagelse for de andre lege.
+      description: Vælg Dagens nissehistorie som manuel leg eller morgenleg. Historien fortsætter med højst ét nyt afsnit pr. dag og følger altid et valgt kalenderfilter.
       input:
         bogmaerke:
           name: Bogmærke
-          description: Vælg en særskilt teksthjælper med plads til mindst 16 tegn. Tøm den for at starte forfra.
+          description: Opret en tom teksthjælper med mindst 16 tegn under Indstillinger → Enheder og tjenester → Hjælpere. Vælg den her. Tøm den for at starte forfra.
           default: ""
           selector:
             entity:
@@ -315,83 +285,74 @@ blueprint:
           selector:
             text:
               multiline: true
-    start_nu:
-      name: Manuel start og morgenrutine
-      icon: mdi:gesture-tap-button
-      description: |
-        Begge muligheder springer tidsrum, lodtrækning og pause over.
-        Dine ekstra betingelser og dit valg af lamper gælder stadig.
-        Lad felterne stå tomme, hvis du kun vil bruge tidsplanen.
+    avanceret:
+      name: Flere indstillinger
+      icon: mdi:tune
       collapsed: true
+      description: Kun hvis du vil bruge egne knapper, ændre stemmen eller tilføje flere betingelser.
       input:
         startknapper:
-          name: Startknap på dashboardet
-          description: |
-            Opret en knap under Indstillinger → Enheder og tjenester → Hjælpere.
-            Vælg den her, og føj den til dit dashboard. Knappen virker
-            hele året, også når chancen for tilfældige besøg er 0 %.
+          name: Egne startknapper
+          description: Valgfrit. Brug en knaphjælper til en fast leg eller til Trylleordet. Dashboardkortets seks knapper virker uden hjælpere.
           default: []
           selector:
             entity:
               multiple: true
               filter:
                 - domain: input_button
-        morgenstart:
-          name: Andre udløsere, fx når I står op
-          description: |
-            Vælg fx en fysisk knap eller en tilstandsændring fra slukket til
-            tændt på en hjælper til jeres morgenrutine. Her gælder valget
-            af decemberdage stadig. Undgå lys, som nissen selv styrer.
-          default: []
+        menu:
+          name: Egen rullemenu
+          description: Valgfrit. En rullemenu på dashboardet kan vælge legen for dine egne startknapper og Kør handlinger.
+          default: ""
           selector:
-            trigger: {}
-    tidsplan:
-      name: Hvornår må nissen komme?
-      icon: mdi:calendar-clock
-      collapsed: true
-      input:
-        december:
-          name: Kun fra 1. til og med 24. december
-          default: true
+            entity:
+              filter:
+                - domain: input_select
+        manuel_uden_kalender:
+          name: Tillad manuel start uden for kalenderen
+          description: Gælder også dashboardkortet. Morgenrutinen, tilfældige besøg og historien følger altid et aktivt filter.
+          default: false
           selector:
             boolean: {}
-        fra:
-          name: Fra kl.
-          default: "16:00:00"
-          selector:
-            time: {}
-        til:
-          name: Indtil kl.
-          default: "20:00:00"
-          selector:
-            time: {}
-        chance:
-          name: Chance for besøg pr. minut
-          description: "Ved 1 % går der i gennemsnit 100 minutter fra pausen slutter til næste besøg. Vælg 0 % for at slå tilfældige besøg fra."
-          default: 1
-          selector:
-            number:
-              min: 0
-              max: 10
-              step: 0.5
-              unit_of_measurement: "%"
-              mode: slider
-        pause:
-          name: Mindste pause mellem besøg
-          default: 20
-          selector:
-            number:
-              min: 0
-              max: 120
-              step: 5
-              unit_of_measurement: min
-              mode: slider
         ekstra:
           name: Ekstra betingelser
           description: "Du kan fx kræve, at nogen er hjemme. Lad feltet stå tomt, hvis der ikke skal gælde andre betingelser."
           default: []
           selector:
             condition: {}
+        lydloft:
+          name: Maksimal lydstyrke
+          description: |
+            Nissen skruer kun ned. Hvis lydstyrken er ukendt, eller
+            højttaleren er lydløs, springes talen over. Når afspilningen
+            er bekræftet afsluttet, forsøger nissen at gendanne lydstyrken.
+          default: 15
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 1
+              unit_of_measurement: "%"
+              mode: slider
+        sprog:
+          name: Sprogkode
+          description: Brug fx da til Google Translate, da-DK til en dansk cloudstemme eller et tomt felt for tjenestens standardsprog.
+          default: "da"
+          selector:
+            text: {}
+        hilsner:
+          name: Hvad skal nissen sige?
+          description: Skriv én kort hilsen pr. linje. Nissen vælger en tilfældig linje.
+          default: |-
+            Hej fra nissen. Jeg kom til at tage to venstresokker på. Nu går jeg rundt i ring!
+            Hej fra nissen. Jeg har opfundet en ny dans. Kan I vrikke med næsen og stå på ét ben?
+            Hej fra nissen. Min hue er blevet til en sovepose for en lille mandel.
+            Hej fra nissen. Kan I sige risengrød med tungen helt ude af munden?
+            Hej fra nissen. Jeg ville bage en rund småkage. Den blev til en kartoffel!
+            Hej fra nissen. Hvad kalder man et rensdyr i nattøj? Et pyjamasdyr!
+          selector:
+            text:
+              multiline: true
 
 mode: single
 max_exceeded: silent
@@ -427,9 +388,12 @@ variables:
   bogmaerke: !input bogmaerke
   kapitler: !input kapitler
   tidsbesoeg: "{{ trigger is defined and trigger.id | default('') == 'nisse_tidsplan' }}"
+  kortvalg: >-
+    {{ nissekort | default('') if knapstart and trigger is defined and trigger.platform | default(none) is none else '' }}
   valg: >-
     {% if tidsbesoeg %}lys
     {% elif not knapstart %}{{ morgenleg }}
+    {% elif kortvalg %}{{ kortvalg if kortvalg in ['lys','overraskelse','mad','farve','dans','nys'] else 'ukendt' }}
     {% elif menu %}
       {% set navne = {"lysløjer": "lys", "overrask mig": "overraskelse", "nissens morgenmad": "mad", "farvejagten": "farve", "nissedans": "dans", "nissen nyser": "nys", "dagens nissehistorie": "bog", "skattejagt": "skat", "den forsvundne sok": "sok", "trylleordet": "magi"} %}
       {{ navne.get(states(menu) | lower | trim, 'ukendt') }}
@@ -446,6 +410,11 @@ conditions:
   - alias: Start med en knap, en anden udløser eller tidsplanen
     condition: or
     conditions:
+      - alias: Manuel start fra nissens dashboard
+        condition: template
+        value_template: >-
+          {{ kortvalg | default('') in ['lys','overraskelse','mad','farve','dans','nys']
+             and this.state == 'on' }}
       - alias: Et nyt tryk på en startknap
         condition: template
         value_template: >-

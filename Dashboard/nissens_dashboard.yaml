@@ -1,0 +1,95 @@
+type: grid
+title: Nissens værksted
+columns: 2
+square: false
+cards:
+  - type: button
+    name: Lysløjer
+    icon: mdi:lightbulb-group
+    icon_height: 36px
+    tap_action:
+      action: perform-action
+      perform_action: automation.trigger
+      target:
+        entity_id: automation.nisse
+      data:
+        skip_condition: false
+        variables:
+          nissekort: lys
+    hold_action:
+      action: none
+  - type: button
+    name: Overrask mig
+    icon: mdi:gift-outline
+    icon_height: 36px
+    tap_action:
+      action: perform-action
+      perform_action: automation.trigger
+      target:
+        entity_id: automation.nisse
+      data:
+        skip_condition: false
+        variables:
+          nissekort: overraskelse
+    hold_action:
+      action: none
+  - type: button
+    name: Nissens morgenmad
+    icon: mdi:food-croissant
+    icon_height: 36px
+    tap_action:
+      action: perform-action
+      perform_action: automation.trigger
+      target:
+        entity_id: automation.nisse
+      data:
+        skip_condition: false
+        variables:
+          nissekort: mad
+    hold_action:
+      action: none
+  - type: button
+    name: Farvejagten
+    icon: mdi:palette
+    icon_height: 36px
+    tap_action:
+      action: perform-action
+      perform_action: automation.trigger
+      target:
+        entity_id: automation.nisse
+      data:
+        skip_condition: false
+        variables:
+          nissekort: farve
+    hold_action:
+      action: none
+  - type: button
+    name: Nissedans
+    icon: mdi:penguin
+    icon_height: 36px
+    tap_action:
+      action: perform-action
+      perform_action: automation.trigger
+      target:
+        entity_id: automation.nisse
+      data:
+        skip_condition: false
+        variables:
+          nissekort: dans
+    hold_action:
+      action: none
+  - type: button
+    name: Nissen nyser
+    icon: mdi:feather
+    icon_height: 36px
+    tap_action:
+      action: perform-action
+      perform_action: automation.trigger
+      target:
+        entity_id: automation.nisse
+      data:
+        skip_condition: false
+        variables:
+          nissekort: nys
+    hold_action:
+      action: none
