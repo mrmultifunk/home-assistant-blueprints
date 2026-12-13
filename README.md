@@ -277,7 +277,44 @@ mellem kl. 16 og 20 med mindst 20 minutters mellemrum. Vælg **Kør handlinger**
 for at prøve en løje med det samme. Vælg helst individuelle lamper, så hver
 lampe får sin egen lysstyrke og farve tilbage.
 
-### Hvor mange løjer pr. besøg? (v1.2.0)
+### Kalender, nissehilsen og tælleleg · v1.3.0
+
+De tre nye funktioner er valgfrie. Genimportér blueprintet og åbn din eksisterende automation for at bruge dem.
+
+**Kalender**
+
+Vælg en kalender og skriv hele titlen på en begivenhed, fx `Familieweekend`.
+Nissen kommer kun, mens aftalen er i gang. Nissen ignorerer store og små
+bogstaver samt mellemrum i starten og slutningen. Alle overlappende aftaler
+tjekkes, inklusive heldagsaftaler og flerdagesaftaler. En aftale, der slutter
+fredag kl. 15, tillader ikke et besøg kl. 15 eller senere.
+
+- Lad begge felter stå tomme for at slå filteret fra. En ufuldstændig opsætning eller en utilgængelig kalender blokerer besøget.
+- Kalenderen skal understøtte `calendar.get_events`. Filteret tjekkes ved starten af besøget, også ved **Kør handlinger**.
+- Du kan undtage startknappen og **Kør handlinger**. Morgenrutinen og tilfældige besøg følger stadig kalenderen.
+- En aftale starter ikke i sig selv et besøg. Tidsplanen og eventuelle andre betingelser gælder fortsat.
+
+**Tæl nissens hop**
+
+Vælg en tændt, dæmpbar lampe og kun **Tæl nissens hop**. Lampen ændrer
+lysstyrke og vender tilbage 1–3 gange uden at slukke. Lamper med understøttelse
+af overgange giver bløde skift. Lad børnene trykke på knappen og tælle med.
+
+**Nissehilsen på højttaleren**
+
+1. Vælg **Kun ved startknap og Kør handlinger** til den første prøve.
+2. Vælg højttaler, tekst til tale-tjeneste og sprogkode. Brug fx `da` med Google Translate.
+3. Skriv én kort besked pr. linje. Efter lysløjerne læses én tilfældig linje op. Til tællelegen kan du fx bruge “Hvor mange hop talte I? Vis mig det med fingrene!”
+4. Test selv ved lav lydstyrke først. En Cast-højttaler kan også afspille en forbindelseslyd.
+
+Tale er slået fra som standard. Højttaleren skal være ledig, og lydstyrken skal være kendt.
+Nissen skruer kun ned før talen, som standard til højst 15 %. Hvis afspilleren
+ikke bekræfter et lavt niveau, springes talen over. Når afspilleren har meldt
+afspilning og derefter er ledig igen, forsøger nissen at gendanne det oprindelige
+niveau, hvis ingen har ændret det i mellemtiden. Ved manglende status eller
+afspilningsfejl kan lydstyrken blive stående lavt.
+
+### Hvor mange løjer pr. besøg?
 
 | Indstilling | Startknap, morgenrutine og Kør handlinger | Tilfældigt besøg |
 | --- | --- | --- |
@@ -285,11 +322,11 @@ lampe får sin egen lysstyrke og farve tilbage.
 | Alle valgte løjer ved hvert besøg | Alle valgte | Alle valgte |
 | Én tilfældig løje ved hvert besøg | Én tilfældig | Én tilfældig |
 
-Nissen går gennem **Nisseblink → Små fodspor → Nissen gaber → Julemagi**
+Nissen går gennem **Nisseblink → Små fodspor → Nissen gaber → Julemagi → Tæl nissens hop**
 med to sekunders pause mellem løjerne. Fravalgte løjer og løjer, som
 lamperne ikke understøtter, springes over. Lyset gendannes undervejs.
 
-For at se alle fire kan du fx vælge to tændte lamper, hvoraf mindst én
+For at se alle fem kan du fx vælge to tændte lamper, hvoraf mindst én
 er en dæmpbar farvepære. Har du kun almindelige tænd/sluk-lamper, får
 du Nisseblink og Små fodspor.
 
@@ -314,7 +351,6 @@ Ekstra betingelser og valget af lamper gælder stadig. Nye tryk ignoreres,
 indtil alle løjer i det igangværende besøg er færdige. Sæt chancen til
 **0 %**, hvis du vil slå tilfældige besøg fra.
 
-Genimportér blueprintet for at opdatere en eksisterende automation.
 Vælg **Én tilfældig løje ved hvert besøg**, hvis du vil bevare adfærden
 fra v1.1.0.
 
