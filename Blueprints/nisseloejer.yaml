@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.7.0"
+  name: "🎅 Nisseløjer med lyset · v1.8.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -293,6 +293,14 @@ blueprint:
       collapsed: true
       description: Kun hvis du vil bruge egne knapper, ændre stemmen eller tilføje flere betingelser.
       input:
+        genoptag_adaptiv:
+          name: Genoptag Adaptive Lighting
+          description: |
+            Nissen springer lamper med manuel styring over. Efter en løje får Adaptive Lighting
+            automatisk styringen tilbage på de berørte lamper. Kræver ingen opsætning.
+          default: true
+          selector:
+            boolean: {}
         startknapper:
           name: Egne startknapper
           description: Valgfrit. Brug en knaphjælper til en fast leg eller til Trylleordet. Dashboardkortets seks knapper virker uden hjælpere.
@@ -411,6 +419,7 @@ variables:
       {{ navne.get(states(menu) | lower | trim, 'ukendt') }}
     {% else %}{{ knapleg }}{% endif %}
   valgte: !input lys
+  genoptag_adaptiv: !input genoptag_adaptiv
   tilladte: !input loejer
   afspilning: !input afspilning
   kun_taendte: !input kun_taendte
@@ -517,9 +526,23 @@ actions:
 
   - alias: Find de tilgængelige lamper og deres funktioner
     variables:
+      profiler: >-
+        {{ expand(integration_entities('adaptive_lighting'))
+           | selectattr('domain', 'eq', 'switch') | selectattr('state', 'eq', 'on')
+           | selectattr('attributes.manual_control', 'defined')
+           | map(attribute='entity_id') | list if genoptag_adaptiv else [] }}
+      manuelle: >-
+        {% set ns = namespace(ids=[]) %}
+        {% for profil in profiler %}
+          {% set ns.ids = ns.ids + (state_attr(profil, 'manual_control') or []) %}
+        {% endfor %}
+        {{ ns.ids | unique | list }}
       mulige: >-
         {% set ns = namespace(alle=[], daemp=[], farve=[]) %}
         {% for lys in valgte | unique %}
+          {% if manuelle and (lys in manuelle or expand(lys) | map(attribute='entity_id') | select('in', manuelle) | list) %}
+            {% continue %}
+          {% endif %}
           {% if is_state(lys, 'on') %}
             {% set ns.alle = ns.alle + [lys] %}
             {% if state_attr(lys, 'brightness') is number %}
@@ -544,7 +567,7 @@ actions:
 
   - if: "{{ valg == 'lys' and kandidater | count == 0 }}"
     then:
-      - stop: Ingen af de valgte løjer passer til de tilgængelige lamper lige nu.
+      - stop: Ingen af de valgte løjer passer til de tilgængelige lamper. Tjek også manuel styring i Adaptive Lighting.
 
   - alias: Vælg én tilfældig løje eller alle mulige løjer
     variables:
@@ -655,7 +678,18 @@ actions:
               - variables:
                   lampe: "{{ repeat.item }}"
                   taendt: "{{ is_state(lampe, 'on') }}"
-              - if: "{{ taendt or (not kun_taendte and is_state(lampe, 'off') and loeje in ['blink', 'spor']) }}"
+              - if:
+                  - "{{ taendt or (not kun_taendte and is_state(lampe, 'off') and loeje in ['blink', 'spor']) }}"
+                  # Tjek igen lige før løjen, fx efter ventetid på trylleknappen.
+                  - &stadig_ledig >-
+                      {% set ns = namespace(fri=true) %}
+                      {% for profil in profiler if is_state(profil, 'on') %}
+                        {% set berorte = [lampe] + (expand(lampe) | map(attribute='entity_id') | list) %}
+                        {% if (state_attr(profil, 'manual_control') or []) | select('in', berorte) | list %}
+                          {% set ns.fri = false %}
+                        {% endif %}
+                      {% endfor %}
+                      {{ ns.fri }}
                 then:
                   - alias: Gem lampens tilstand lige inden løjen
                     action: scene.create
@@ -743,10 +777,35 @@ actions:
                     continue_on_error: true
                     target:
                       entity_id: "{{ 'scene.' ~ scene_navn }}"
-                  - if: "{{ loeje == 'spor' }}"
+                  - if: "{{ profiler | count > 0 and taendt and not is_state(lampe, 'on') }}"
+                    then:
+                      - wait_template: "{{ is_state(lampe, 'on') }}"
+                        timeout: "00:00:02"
+                        continue_on_timeout: true
+                  - if: "{{ loeje == 'spor' or (profiler | count > 0 and taendt) }}"
                     then:
                       - delay:
                           milliseconds: 400
+                  # Samme oprydning bruges efter dans og farvelege. En tom lysliste ville ramme hele profilen.
+                  - &genoptag_lys
+                    alias: Giv de berørte lamper tilbage til Adaptive Lighting
+                    repeat:
+                      for_each: "{{ profiler }}"
+                      sequence:
+                        - variables:
+                            frigiv: >-
+                              {% set berorte = [lampe] + (expand(lampe) | map(attribute='entity_id') | list) %}
+                              {{ (state_attr(repeat.item, 'manual_control') or [])
+                                 | select('in', berorte) | reject('in', manuelle)
+                                 | select('is_state', 'on') | unique | list }}
+                        - if: "{{ is_state(repeat.item, 'on') and frigiv | count > 0 }}"
+                          then:
+                            - action: "{{ 'adaptive_lighting.set_manual_control' }}"
+                              continue_on_error: true
+                              data:
+                                entity_id: "{{ repeat.item }}"
+                                lights: "{{ frigiv }}"
+                                manual_control: false
 
   - alias: Afspil den valgte leg eller en almindelig nissehilsen
     if: >-
@@ -757,6 +816,7 @@ actions:
          and 0 < state_attr(hoejttaler, 'volume_level') <= 1 }}
     then:
       - variables:
+          lampe: "{{ legelys }}"
           oprindelig: "{{ state_attr(hoejttaler, 'volume_level') | float(0) }}"
           loft: "{{ [0.50, [0.05, lydloft | float(15) / 100] | max] | min }}"
           juster: "{{ oprindelig > loft or (fast_lydstyrke and oprindelig < loft - 0.001) }}"
@@ -796,7 +856,9 @@ actions:
           - if: "{{ wait.completed }}"
             then:
               - alias: Lad lampen danse som en pingvin
-                if: "{{ leg == 'dans' and is_state(legelys, 'on') }}"
+                if:
+                  - "{{ leg == 'dans' and is_state(legelys, 'on') }}"
+                  - *stadig_ledig
                 then:
                   - variables:
                       basis: "{{ state_attr(legelys, 'brightness') | int(120) }}"
@@ -824,6 +886,11 @@ actions:
                     continue_on_error: true
                     target:
                       entity_id: "{{ 'scene.' ~ legescene }}"
+                  - if: "{{ profiler | count > 0 }}"
+                    then:
+                      - delay:
+                          milliseconds: 400
+                      - *genoptag_lys
               - wait_template: "{{ states(hoejttaler) in ['idle', 'off'] }}"
                 timeout: "00:01:00"
                 continue_on_timeout: true
@@ -861,7 +928,9 @@ actions:
                         continue_on_timeout: false
 
                   - alias: Farvejagt, lille nys eller trylleord
-                    if: "{{ leg in ['farve','nys','magi'] and is_state(legelys, 'on') }}"
+                    if:
+                      - "{{ leg in ['farve','nys','magi'] and is_state(legelys, 'on') }}"
+                      - *stadig_ledig
                     then:
                       - action: scene.create
                         data:
@@ -885,6 +954,11 @@ actions:
                         continue_on_error: true
                         target:
                           entity_id: "{{ 'scene.' ~ legescene }}"
+                      - if: "{{ profiler | count > 0 }}"
+                        then:
+                          - delay:
+                              milliseconds: 2400
+                          - *genoptag_lys
 
             else:
               - alias: Hvis talen aldrig startede, fortryd en midlertidig forhøjelse
