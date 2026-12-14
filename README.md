@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.6.0
+### Kom i gang · v1.7.0
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne og gem. **Kør handlinger** starter et besøg med det samme.
@@ -283,6 +283,15 @@ the blueprint alone does not migrate already saved input values.
 | Holde lyset tændt | Lysløjer | Vælg kun Tæl nissens hop og en tændt dæmpbar lampe |
 
 **Tale er slået fra som standard.** Prøv lyden selv først. Som standard bruger nissen højst 15 % og skruer kun ned. Slå **Fast lydstyrke ved tale** til under **Flere indstillinger**, hvis et lavt musikniveau gør stemmen svær at høre. En Cast-højttaler kan også afspille en forbindelseslyd.
+
+### Prøv stemmen uden at tænde lys
+
+1. Tillad manuel tale under **Højttaler og leg**. Vælg **Lydprøve – kun tale** som handling for startknappen og **Kør handlinger**.
+2. Slå **Fast lydstyrke ved tale** til under **Flere indstillinger**. Hvis 20 % er for lavt, så prøv 25–30 %. Uden fast lydstyrke kan nissen kun skrue ned.
+3. Gem og brug startknappen, mens højttaleren er ledig. Lyt fra de pladser, hvor børnene sidder. Øg med 5 procentpoint ad gangen, indtil ordene er tydelige. Prøv først uden børnene.
+4. Vælg den normale leg igen og gem. Har du valgt en separat rullemenu, kan du tilføje og vælge **Lydprøve** i den i stedet.
+
+Prøven bruger samme sætning, stemme og indstilling for lydstyrke ved hver afspilning. Den ændrer hverken lys eller historiens bogmærke. Vælg 5–50 % efter behov. Hvis du tidligere skrev en værdi over 30 % direkte i YAML, skal du kontrollere den før næste besøg. Den gamle grænse på 30 % er hævet til 50 %.
 
 ### Nissens dashboard
 
