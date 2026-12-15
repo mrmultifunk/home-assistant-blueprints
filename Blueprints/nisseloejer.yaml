@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.13.0"
+  name: "🎅 Nisseløjer med lyset · v1.14.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -299,6 +299,14 @@ blueprint:
                   value: alle
                 - label: "Én tilfældig løje ved hvert besøg"
                   value: enkelt
+        wled_effekter:
+          name: Brug WLED-effekter
+          description: |
+            Lad valgte WLED-strips følge med i alle lyslege. Vælg selve strippen eller et segment med effekter.
+            Nissen bruger kun effekter fra lampens egen liste. Slå fra for at bruge de almindelige lysløjer.
+          default: true
+          selector:
+            boolean: {}
         kun_taendte:
           name: Dril kun med tændte lamper
           description: Slå til, hvis nissen skal lade slukkede lamper være i fred.
@@ -534,6 +542,7 @@ variables:
   tilladte: !input loejer
   afspilning: !input afspilning
   kun_taendte: !input kun_taendte
+  wled_effekter: !input wled_effekter
   december: !input december
   chance: !input chance
   pause: !input pause
@@ -668,6 +677,20 @@ actions:
           {% endif %}
         {% endfor %}
         {{ dict(alle=ns.alle, daemp=ns.daemp, farve=ns.farve) }}
+      wled_valgte: >-
+        {{ mulige.alle | select('in', integration_entities('wled')) | list if wled_effekter else [] }}
+      # Foretrukne effekter i rækkefølge. Fast grundfarve ved farveopgaver og tælleleg.
+      wled_navne:
+        blink: [Fairy, Fairytwinkle, Colortwinkles, Twinklefox, Breathe]
+        spor: [Meteor Smooth, Meteor, Scanner, Running, Flow]
+        gab: [Breathe, Fade, Lake, Solid]
+        jul: [Fairy, Fairytwinkle, Colortwinkles, Twinklefox, Colorful, Solid]
+        hop: [Solid]
+        dans: [Running Dual, Running, Juggle, Colorwaves, Flow, Aurora]
+        farve: [Solid]
+        nys: [Solid]
+        magi: [Solid]
+        fest: [Fairy, Aurora, Colorwaves, Colortwinkles, Flow, Pacifica, Meteor Smooth, Lake, Fairytwinkle, Colorful, Rainbow]
       udvalg: >-
         {{ (['blink'] if mulige.alle else []) +
            (['spor'] if mulige.alle | count >= 2 else []) +
@@ -799,21 +822,50 @@ actions:
           then:
             - delay:
                 seconds: 2
+        - variables:
+            loeje: "{{ repeat.item }}"
+            aktivitet: "{{ repeat.item }}"
+        - &find_wled
+          alias: Find ledige WLED-segmenter med en passende effekt
+          variables:
+            wled_plan: >-
+              {% set ns = namespace(laast=manuelle, plan=[]) %}
+              {% for profil in profiler if is_state(profil, 'on') %}
+                {% set ns.laast = ns.laast + (state_attr(profil, 'manual_control') or []) %}
+              {% endfor %}
+              {% for lys in wled_valgte %}
+                {% if lys in ns.laast or expand(lys) | map(attribute='entity_id') | select('in',ns.laast) | list %}
+                  {% continue %}
+                {% endif %}
+                {% set slukket = is_state(lys, 'off') %}
+                {% if not is_state(lys, 'on') and not (slukket and not kun_taendte and aktivitet in ['blink','spor','fest']) %}
+                  {% continue %}
+                {% endif %}
+                {% if (aktivitet in ['farve','nys','magi','jul'] and lys not in mulige.farve)
+                   or (aktivitet in ['gab','hop','dans'] and lys not in mulige.daemp) %}
+                  {% continue %}
+                {% endif %}
+                {% set liste = state_attr(lys, 'effect_list') or [] %}
+                {% set fx = wled_navne[aktivitet] | select('in', liste) | list %}
+                {% if fx and (slukket or state_attr(lys, 'effect') in liste) %}
+                  {% set ns.plan = ns.plan + [dict(id=lys, fx=fx, slukket=slukket)] %}
+                {% endif %}
+              {% endfor %}
+              {{ ns.plan }}
+            wled_id: "{{ wled_plan | map(attribute='id') | list }}"
+            wled_slukket: "{{ wled_plan | selectattr('slukket') | map(attribute='id') | list }}"
         - alias: Vælg lamperne til denne løje
           variables:
-            loeje: "{{ repeat.item }}"
             rute: >-
+              {% set mulige_lys = mulige.farve if loeje == 'jul' else mulige.daemp if loeje in ['gab','hop'] else mulige.alle %}
+              {% set andre = mulige_lys | reject('in', wled_id) | list %}
               {% if loeje == 'spor' %}
-                {% set antal = [5, mulige.alle | count] | min %}
-                {% set start = range(0, mulige.alle | count - antal + 1) | random %}
-                {% set spor = mulige.alle[start:start+antal] %}
+                {% set antal = [[5 - (wled_id | count), 0] | max, andre | count] | min %}
+                {% set start = range(0, andre | count - antal + 1) | random %}
+                {% set spor = andre[start:start+antal] + wled_id[:5] %}
                 {{ [spor, spor | reverse | list] | random }}
-              {% elif loeje in ['gab','hop'] %}
-                {{ [mulige.daemp | random] }}
-              {% elif loeje == 'jul' %}
-                {{ [mulige.farve | random] }}
               {% else %}
-                {{ [mulige.alle | random] }}
+                {{ [(andre or mulige_lys) | random] }}
               {% endif %}
             scene_navn: "{{ 'nisse_' ~ this.entity_id.split('.')[1] }}"
 
@@ -837,12 +889,75 @@ actions:
                       {% endfor %}
                       {{ ns.fri }}
                 then:
+                  - variables:
+                      striber: "{{ wled_id if loeje != 'spor' else ([lampe] if lampe in wled_id else []) }}"
+                      vaek: "{{ striber | select('in', wled_slukket) | list }}"
                   - alias: Gem lampens tilstand lige inden løjen
                     action: scene.create
                     data:
                       scene_id: "{{ scene_navn }}"
-                      snapshot_entities: "{{ [lampe] }}"
+                      snapshot_entities: "{{ ([lampe] + striber) | unique | list }}"
+                  # Når en strip er slukket, skjuler HA dens effekt og lysstyrke. Læs dem før første ændring.
+                  - &vaek_striber
+                    alias: Tænd slukkede strips blødt uden at skifte effekt
+                    if: "{{ vaek | count > 0 }}"
+                    then:
+                      - action: light.turn_on
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ vaek }}"
+                        data:
+                          transition: 2
+                      - wait_template: >-
+                          {% set ns = namespace(klar=true) %}
+                          {% for lys in vaek %}
+                            {% if not is_state(lys,'on') or not state_attr(lys,'effect') or state_attr(lys,'brightness') is not number %}
+                              {% set ns.klar = false %}
+                            {% endif %}
+                          {% endfor %}
+                          {{ ns.klar }}
+                        timeout:
+                          milliseconds: 800
+                        continue_on_timeout: true
+                  - &husk_striber
+                    variables:
+                      stribedata: >-
+                        {% set ns = namespace(poster=[]) %}
+                        {% for p in wled_plan if p.id in striber and is_state(p.id,'on') %}
+                          {% set fx = state_attr(p.id,'effect') %}
+                          {% set styrke = state_attr(p.id,'brightness') %}
+                          {% if fx in (state_attr(p.id,'effect_list') or []) and styrke is number and styrke > 0 %}
+                            {% set ns.poster = ns.poster + [dict(p, foer=fx, styrke=styrke)] %}
+                          {% endif %}
+                        {% endfor %}
+                        {{ ns.poster }}
+                  - &vis_striber
+                    alias: Vis løjens effekt på hver strip
+                    repeat:
+                      for_each: "{{ stribedata }}"
+                      sequence:
+                        - action: light.turn_on
+                          continue_on_error: true
+                          target:
+                            entity_id: "{{ repeat.item.id }}"
+                          data: >-
+                            {% set p = repeat.item %}
+                            {% set data = dict(effect=p.fx[0], transition=0.5) %}
+                            {% if aktivitet in ['farve','nys','magi'] %}
+                              {{ dict(data, rgb_color=rgb, brightness_pct=55) }}
+                            {% elif aktivitet == 'jul' %}
+                              {{ dict(data, rgb_color=[255,0,0], brightness_pct=55) }}
+                            {% elif aktivitet in ['hop','gab'] %}
+                              {{ data }}
+                            {% else %}
+                              {{ dict(data, brightness_pct=50) }}
+                            {% endif %}
                   - choose:
+                      - alias: Et WLED-blink eller fodspor uden at afbryde effekten
+                        conditions: "{{ loeje in ['blink','spor'] and lampe in striber }}"
+                        sequence:
+                          - delay:
+                              milliseconds: "{{ 1800 if loeje == 'spor' else 2400 }}"
                       - alias: Tæl nissens hop uden at slukke lampen
                         conditions: "{{ loeje == 'hop' }}"
                         sequence:
@@ -855,7 +970,7 @@ actions:
                                 - action: light.turn_on
                                   continue_on_error: true
                                   target:
-                                    entity_id: "{{ lampe }}"
+                                    entity_id: "{{ ([lampe] + striber) | unique | list }}"
                                   data:
                                     brightness: "{{ hopstyrke }}"
                                     transition: 1
@@ -864,7 +979,7 @@ actions:
                                 - action: light.turn_on
                                   continue_on_error: true
                                   target:
-                                    entity_id: "{{ lampe }}"
+                                    entity_id: "{{ ([lampe] + striber) | unique | list }}"
                                   data:
                                     brightness: "{{ styrke }}"
                                     transition: 1
@@ -879,7 +994,7 @@ actions:
                                 - action: light.turn_on
                                   continue_on_error: true
                                   target:
-                                    entity_id: "{{ lampe }}"
+                                    entity_id: "{{ ([lampe] + striber) | unique | list }}"
                                   data:
                                     brightness_pct: "{{ repeat.item }}"
                                     transition: 1
@@ -897,7 +1012,7 @@ actions:
                                 - action: light.turn_on
                                   continue_on_error: true
                                   target:
-                                    entity_id: "{{ lampe }}"
+                                    entity_id: "{{ ([lampe] + striber) | unique | list }}"
                                   data:
                                     rgb_color: "{{ repeat.item }}"
                                     transition: 1
@@ -914,6 +1029,19 @@ actions:
                         continue_on_timeout: true
                       - delay:
                           milliseconds: "{{ 950 if loeje == 'spor' else 1600 }}"
+                  - &nulstil_slukkede
+                    alias: Giv vækkede strips deres gamle effekt og styrke inden sluk
+                    repeat:
+                      for_each: "{{ stribedata | selectattr('slukket') | list }}"
+                      sequence:
+                        - action: light.turn_on
+                          continue_on_error: true
+                          target:
+                            entity_id: "{{ repeat.item.id }}"
+                          data:
+                            effect: "{{ repeat.item.foer }}"
+                            brightness: "{{ repeat.item.styrke }}"
+                            transition: 1
                   - alias: Gendan lampen
                     action: scene.turn_on
                     target:
@@ -951,7 +1079,7 @@ actions:
                       sequence:
                         - variables:
                             frigiv: >-
-                              {% set berorte = [lampe] + (expand(lampe) | map(attribute='entity_id') | list) %}
+                              {% set berorte = [lampe] + striber + (expand(lampe) | map(attribute='entity_id') | list) %}
                               {{ (state_attr(repeat.item, 'manual_control') or [])
                                  | select('in', berorte) | reject('in', manuelle)
                                  | select('is_state', 'on') | unique | list }}
@@ -1079,19 +1207,25 @@ actions:
                   - *stadig_ledig
                 then:
                   - variables:
+                      aktivitet: dans
+                  - *find_wled
+                  - variables:
+                      striber: "{{ wled_id }}"
                       basis: "{{ state_attr(legelys, 'brightness') | int(120) }}"
                       anden: "{{ basis - 48 if basis > 150 else basis + 48 }}"
                   - action: scene.create
                     data:
                       scene_id: "{{ legescene }}"
-                      snapshot_entities: "{{ [legelys] }}"
+                      snapshot_entities: "{{ ([legelys] + striber) | unique | list }}"
+                  - *husk_striber
+                  - *vis_striber
                   - repeat:
                       for_each: "{{ [anden, basis, anden, basis, anden, basis] }}"
                       sequence:
                         - action: light.turn_on
                           continue_on_error: true
                           target:
-                            entity_id: "{{ legelys }}"
+                            entity_id: "{{ ([legelys] + striber) | unique | list }}"
                           data:
                             brightness: "{{ repeat.item }}"
                             transition: 1
@@ -1118,13 +1252,18 @@ actions:
                     if: "{{ leg == 'fest' and knapstart }}"
                     then:
                       - variables:
+                          aktivitet: fest
+                      - *find_wled
+                      - variables:
+                          striber: "{{ wled_id }}"
+                          vaek: "{{ wled_slukket }}"
                           # Bland rækkefølgen inden for hver lampetype og fordel farvepærerne på flere hold.
                           fest: >-
                             {% set ns = namespace(laast=manuelle, farve=[], hvid=[], kontakt=[], taendt=[]) %}
                             {% for profil in profiler if is_state(profil, 'on') %}
                               {% set ns.laast = ns.laast + (state_attr(profil, 'manual_control') or []) %}
                             {% endfor %}
-                            {% for lys in mulige.alle %}
+                            {% for lys in mulige.alle if lys not in striber %}
                               {% if not (is_state(lys, 'on') or (not kun_taendte and is_state(lys, 'off'))) %}
                                 {% continue %}
                               {% endif %}
@@ -1145,8 +1284,8 @@ actions:
                             {% set farve = ns.farve | sort(attribute='orden') | map(attribute='id') | list %}
                             {% set hvid = ns.hvid | sort(attribute='orden') | map(attribute='id') | list %}
                             {% set kontakt = ns.kontakt | sort(attribute='orden') | map(attribute='id') | list %}
-                            {{ dict(alle=farve+hvid+kontakt, farve=farve, hvid=hvid, kontakt=kontakt, taendt=ns.taendt) }}
-                          holdantal: "{{ [4, [2, fest.alle | count] | max] | min }}"
+                            {{ dict(alle=farve+hvid+kontakt+striber, hold=farve+hvid+kontakt, farve=farve, hvid=hvid, kontakt=kontakt, taendt=ns.taendt) }}
+                          holdantal: "{{ [4, [2, fest.hold | count] | max] | min }}"
                           palet: "{{ [[255,45,38],[38,225,110],[255,154,25],[65,135,255],[240,72,194]] }}"
                           startfarve: "{{ range(5) | random }}"
                       - if: "{{ fest.alle | count > 0 }}"
@@ -1206,14 +1345,16 @@ actions:
                                         melde en lydstyrke inden for det valgte loft efter invitationen.
                           - variables:
                               feststart: "{{ as_timestamp(now()) }}"
+                          - *vaek_striber
+                          - *husk_striber
                           - alias: Lad et nyt hold lyse op, mens det forrige dæmpes
                             repeat:
                               count: 16
                               sequence:
                                 - variables:
                                     trin: "{{ repeat.index - 1 }}"
-                                    nuhold: "{{ fest.alle[(trin % holdantal)::holdantal] }}"
-                                    foer: "{{ fest.alle[((trin - 1) % holdantal)::holdantal] if trin else [] }}"
+                                    nuhold: "{{ fest.hold[(trin % holdantal)::holdantal] }}"
+                                    foer: "{{ fest.hold[((trin - 1) % holdantal)::holdantal] if trin else [] }}"
                                     farver: "{{ nuhold | select('in', fest.farve) | list }}"
                                     hvide: "{{ nuhold | select('in', fest.hvid) | list }}"
                                     daemp: "{{ foer | reject('in', fest.kontakt) | list }}"
@@ -1223,6 +1364,20 @@ actions:
                                     sluk: >-
                                       {{ (nuhold | select('in', fest.taendt) | list)
                                          + (foer | select('in', fest.kontakt) | reject('in', fest.taendt) | list) }}
+                                - alias: Skift WLED-effekt på hvert ottende taktslag
+                                  if: "{{ stribedata and trin % 4 == 0 }}"
+                                  then:
+                                    - repeat:
+                                        for_each: "{{ stribedata }}"
+                                        sequence:
+                                          - action: light.turn_on
+                                            continue_on_error: true
+                                            target:
+                                              entity_id: "{{ repeat.item.id }}"
+                                            data:
+                                              effect: "{{ repeat.item.fx[(trin // 4) % (repeat.item.fx | count)] }}"
+                                              brightness_pct: "{{ [45, 55, 60, 50][trin // 4] }}"
+                                              transition: 1
                                 - if: "{{ farver | count > 0 }}"
                                   then:
                                     - action: light.turn_on
@@ -1268,6 +1423,7 @@ actions:
                                     milliseconds: >-
                                       {% set rest = (trin + 1) * 1250 - (as_timestamp(now()) - feststart) * 1000 %}
                                       {{ [1250, [750, rest | round(0) | int] | max] | min }}
+                          - *nulstil_slukkede
                           - alias: Gendan lyset efter festen
                             action: scene.turn_on
                             continue_on_error: true
@@ -1288,6 +1444,7 @@ actions:
                                   sequence:
                                     - variables:
                                         lampe: "{{ repeat.item }}"
+                                        striber: []
                                     - *genoptag_lys
 
                       - if: "{{ festmusik | trim | length > 0 and juster }}"
@@ -1336,10 +1493,17 @@ actions:
                       - "{{ leg in ['farve','nys','magi'] and is_state(legelys, 'on') }}"
                       - *stadig_ledig
                     then:
+                      - variables:
+                          aktivitet: "{{ leg }}"
+                      - *find_wled
+                      - variables:
+                          striber: "{{ wled_id }}"
                       - action: scene.create
                         data:
                           scene_id: "{{ legescene }}"
-                          snapshot_entities: "{{ [legelys] }}"
+                          snapshot_entities: "{{ ([legelys] + striber) | unique | list }}"
+                      - *husk_striber
+                      - *vis_striber
                       - action: light.turn_on
                         continue_on_error: true
                         target:
@@ -1347,8 +1511,26 @@ actions:
                         data:
                           rgb_color: "{{ rgb }}"
                           transition: 2
-                      - delay:
-                          seconds: "{{ {'farve': 20, 'nys': 5, 'magi': 10}[leg] }}"
+                      - variables:
+                          varighed: "{{ {'farve': 20, 'nys': 5, 'magi': 10}[leg] }}"
+                      - if: "{{ striber | count > 0 }}"
+                        then:
+                          # Solid bevarer den lovede farve, selv med en flerfarvet WLED-palet.
+                          - repeat:
+                              for_each: "{{ {'farve':[40,60,40,60], 'nys':[65,35], 'magi':[30,45,55,65]}[leg] }}"
+                              sequence:
+                                - action: light.turn_on
+                                  continue_on_error: true
+                                  target:
+                                    entity_id: "{{ striber }}"
+                                  data:
+                                    brightness_pct: "{{ repeat.item }}"
+                                    transition: 2
+                                - delay:
+                                    milliseconds: "{{ varighed * 1000 // (2 if leg == 'nys' else 4) }}"
+                        else:
+                          - delay:
+                              seconds: "{{ varighed }}"
                       - action: scene.turn_on
                         target:
                           entity_id: "{{ 'scene.' ~ legescene }}"

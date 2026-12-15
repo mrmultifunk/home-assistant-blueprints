@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.13.0
+### Kom i gang · v1.14.0
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne, skriv eventuelt **Nissens navn** og gem. **Kør handlinger** starter et besøg med det samme.
@@ -286,6 +286,29 @@ the blueprint alone does not migrate already saved input values.
 **Nissens navn** bruges i de indbyggede hilsner, lydprøven, legene, invitationen til Nissefest og i historien i stedet for Fnuller. I egne tekster kan du skrive `Hej fra {navn}!` for at indsætte navnet. I YAML hedder feltet `nissenavn`. Et tomt felt bevarer de oprindelige replikker.
 
 **Tale er slået fra som standard.** Prøv lyden selv først. Som standard bruger nissen højst 15 % og skruer kun ned. Slå **Fast lydstyrke ved tale og musik** til under **Flere indstillinger**, hvis et lavt musikniveau gør stemmen svær at høre. En Cast-højttaler kan også afspille en forbindelseslyd.
+
+### WLED i lyslegene
+
+**Lysløjer → Brug WLED-effekter** er slået til fra start. Vælg strippen i den almindelige liste over lamper. Nissen finder selv lys fra [Home Assistants WLED-integration](https://www.home-assistant.io/integrations/wled/) og tjekker deres `effect_list`. Hvis du har opdelt strippen, så vælg de segmenter, der skal være med. Hovedlyset styrer kun strøm og lysstyrke.
+
+En egnet WLED-strip deltager også, når nissen vælger en anden lampe. Ved Små fodspor indgår strippen i ruten på højst fem lamper. Reglerne er de samme for automatisk og manuel start.
+
+| Leg | Hvad sker der på strippen? |
+| --- | --- |
+| Nisseblink | Et kort glimt af julelys med Fairy |
+| Små fodspor | Et lysspor med Meteor Smooth |
+| Nissen gaber | Breathe følger ændringerne i lysstyrke |
+| Julemagi | Fairy med skift mellem rød og grøn grundfarve |
+| Tæl nissens hop | En fast farve med 1–3 tydelige hop i lysstyrken |
+| Nissedans | Lysbølger i begge retninger med Running Dual |
+| Farvejagten | Fire rolige ændringer i lysstyrken i den farve, nissen siger |
+| Nissen nyser | Et rødt lys, der lyser op og falder til ro |
+| Trylleordet | Rødt lys vokser i fire trin efter trykket på trylleknappen |
+| Nissefest | Fairy, Aurora, Colorwaves og Colortwinkles i cirka fem sekunder hver |
+
+Nissen vælger de [WLED-effekter](https://kno.wled.ge/features/effects/), som findes på den enkelte strip. Mangler en effekt, prøver nissen et alternativ eller behandler lampen som en almindelig lampe. I farveopgaverne og tællelegen bruges Solid med bløde skift i lysstyrken, så en regnbue ikke afslører flere farver eller forstyrrer tællingen. Nissen vælger ingen stroboskopeffekter. Den aktuelle palet, hastighed og intensitet på din WLED påvirker udseendet. Prøv først selv.
+
+Tænd strippen for at bruge alle legene. Nisseblink, Små fodspor og Nissefest kan også vække en slukket strip, medmindre **Dril kun med tændte lamper** er slået til. Nissen læser først den tidligere effekt og styrke. Lad legen køre færdig, så den kan gendanne lyset. Nissen ændrer ikke indstillingen for Live override. En aktiv videostream til WLED kan derfor skjule effekterne.
 
 ### Adaptive Lighting
 
@@ -332,7 +355,7 @@ Under **Flere indstillinger → Musik til Nissefest** kan du beholde Julemix, v�
 
 Højttaleren bruger samme lydstyrke til musik og tale. Lyset starter, når højttaleren melder afspilning, og skifter hold hvert andet slag. Hvis højttaleren ikke bekræfter musikken inden for seks sekunder, danser lyset alligevel, og Home Assistant viser en notifikation. Uden bekræftet afspilning af selve invitationen starter festen ikke.
 
-De valgte lamper fordeles tilfældigt på op til fire hold. Farvepærer skifter mellem fem farver, dæmpbare lamper pulserer mellem 20 og 65 %, og rene tænd/sluk-lamper blinker på skift. Festen varer cirka 20 sekunder plus den tid, lamperne bruger på at svare. Både tændte og slukkede lamper deltager, medmindre du har valgt **Dril kun med tændte lamper**. Nissen respekterer også indstillingen for Adaptive Lighting. Lad festen køre færdig, så nissen kan gendanne lyset.
+WLED-strips med en passende effekt følger musikken med et effektskift for hvert ottende slag. De øvrige lamper fordeles tilfældigt på op til fire hold. Farvepærer skifter mellem fem farver, dæmpbare lamper pulserer mellem 20 og 65 %, og rene tænd/sluk-lamper blinker på skift. Festen varer cirka 20 sekunder plus den tid, lamperne bruger på at svare. Både tændte og slukkede lamper deltager, medmindre du har valgt **Dril kun med tændte lamper**. Nissen respekterer også indstillingen for Adaptive Lighting. Lad festen køre færdig, så nissen kan gendanne lyset.
 
 ### Nissens dashboard
 
