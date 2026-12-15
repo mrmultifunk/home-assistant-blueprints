@@ -1,95 +1,114 @@
-type: grid
-title: Nissens værksted
-columns: 2
-square: false
+type: vertical-stack
 cards:
-  - type: button
-    name: Lysløjer
-    icon: mdi:lightbulb-group
-    icon_height: 36px
-    tap_action:
-      action: perform-action
-      perform_action: automation.trigger
-      target:
-        entity_id: automation.nisse
-      data:
-        skip_condition: false
-        variables:
-          nissekort: lys
-    hold_action:
-      action: none
-  - type: button
-    name: Overrask mig
-    icon: mdi:gift-outline
-    icon_height: 36px
-    tap_action:
-      action: perform-action
-      perform_action: automation.trigger
-      target:
-        entity_id: automation.nisse
-      data:
-        skip_condition: false
-        variables:
-          nissekort: overraskelse
-    hold_action:
-      action: none
-  - type: button
-    name: Nissens morgenmad
-    icon: mdi:food-croissant
-    icon_height: 36px
-    tap_action:
-      action: perform-action
-      perform_action: automation.trigger
-      target:
-        entity_id: automation.nisse
-      data:
-        skip_condition: false
-        variables:
-          nissekort: mad
-    hold_action:
-      action: none
-  - type: button
-    name: Farvejagten
-    icon: mdi:palette
-    icon_height: 36px
-    tap_action:
-      action: perform-action
-      perform_action: automation.trigger
-      target:
-        entity_id: automation.nisse
-      data:
-        skip_condition: false
-        variables:
-          nissekort: farve
-    hold_action:
-      action: none
-  - type: button
-    name: Nissedans
-    icon: mdi:penguin
-    icon_height: 36px
-    tap_action:
-      action: perform-action
-      perform_action: automation.trigger
-      target:
-        entity_id: automation.nisse
-      data:
-        skip_condition: false
-        variables:
-          nissekort: dans
-    hold_action:
-      action: none
-  - type: button
-    name: Nissen nyser
-    icon: mdi:feather
-    icon_height: 36px
-    tap_action:
-      action: perform-action
-      perform_action: automation.trigger
-      target:
-        entity_id: automation.nisse
-      data:
-        skip_condition: false
-        variables:
-          nissekort: nys
-    hold_action:
-      action: none
+  - type: markdown
+    title: Nissens værksted
+    entity_id:
+      - &nisse automation.nisse
+    content: |-
+      {% set auto = config.entity_id[0] %}
+      {% set sidst = state_attr(auto,'last_triggered') %}
+      {% if states(auto) in ['unknown','unavailable'] %}
+      **Automationen mangler eller er utilgængelig.** Tjek `{{ auto }}` og om blueprintet er indlæst.
+      {% elif not is_state(auto, 'on') %}
+      **Automationen er slået fra.** Slå den til under Automatiseringer.
+      {% elif state_attr(auto,'current') | int(0) > 0 %}
+      **Nissen er i gang.** Vent med næste tryk.
+      {% else %}
+      **Automationen er slået til.**
+      {% endif %}
+
+      Seneste start · {{ as_timestamp(sidst) | timestamp_custom('%d/%m kl. %H:%M:%S') if sidst else 'ingen registreret' }}
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: button
+        name: Lysløjer
+        icon: mdi:lightbulb-group
+        icon_height: 36px
+        tap_action:
+          action: perform-action
+          perform_action: automation.trigger
+          target:
+            entity_id: *nisse
+          data:
+            skip_condition: false
+            variables:
+              nissekort: lys
+        hold_action:
+          action: none
+      - type: button
+        name: Overrask mig
+        icon: mdi:gift-outline
+        icon_height: 36px
+        tap_action:
+          action: perform-action
+          perform_action: automation.trigger
+          target:
+            entity_id: *nisse
+          data:
+            skip_condition: false
+            variables:
+              nissekort: overraskelse
+        hold_action:
+          action: none
+      - type: button
+        name: Nissens morgenmad
+        icon: mdi:food-croissant
+        icon_height: 36px
+        tap_action:
+          action: perform-action
+          perform_action: automation.trigger
+          target:
+            entity_id: *nisse
+          data:
+            skip_condition: false
+            variables:
+              nissekort: mad
+        hold_action:
+          action: none
+      - type: button
+        name: Farvejagten
+        icon: mdi:palette
+        icon_height: 36px
+        tap_action:
+          action: perform-action
+          perform_action: automation.trigger
+          target:
+            entity_id: *nisse
+          data:
+            skip_condition: false
+            variables:
+              nissekort: farve
+        hold_action:
+          action: none
+      - type: button
+        name: Nissedans
+        icon: mdi:penguin
+        icon_height: 36px
+        tap_action:
+          action: perform-action
+          perform_action: automation.trigger
+          target:
+            entity_id: *nisse
+          data:
+            skip_condition: false
+            variables:
+              nissekort: dans
+        hold_action:
+          action: none
+      - type: button
+        name: Nissen nyser
+        icon: mdi:feather
+        icon_height: 36px
+        tap_action:
+          action: perform-action
+          perform_action: automation.trigger
+          target:
+            entity_id: *nisse
+          data:
+            skip_condition: false
+            variables:
+              nissekort: nys
+        hold_action:
+          action: none
