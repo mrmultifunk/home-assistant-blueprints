@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.14.1"
+  name: "🎅 Nisseløjer med lyset · v1.14.2"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -657,9 +657,16 @@ actions:
           {% set ns.ids = ns.ids + (state_attr(profil, 'manual_control') or []) %}
         {% endfor %}
         {{ ns.ids | unique | list }}
+      individuelle_lys: >-
+        {% set ns = namespace(ids=[]) %}
+        {% for lys in valgte | unique if lys not in manuelle %}
+          {% set medlemmer = expand(lys) | selectattr('domain','eq','light') | map(attribute='entity_id') | list %}
+          {% set ns.ids = ns.ids + medlemmer %}
+        {% endfor %}
+        {{ ns.ids | unique | list }}
       mulige: >-
         {% set ns = namespace(alle=[], daemp=[], farve=[]) %}
-        {% for lys in valgte | unique %}
+        {% for lys in individuelle_lys %}
           {% if manuelle and (lys in manuelle or expand(lys) | map(attribute='entity_id') | select('in', manuelle) | list) %}
             {% continue %}
           {% endif %}
@@ -708,7 +715,6 @@ actions:
       tale_ok: >-
         {{ talevalg == 'altid' or (talevalg == 'morgen' and not tidsbesoeg)
            or (talevalg == 'knap' and knapstart) }}
-      legescene: "{{ 'nisseleg_' ~ this.entity_id.split('.')[1] }}"
       program: >-
         {{ [] if valg != 'lys' else kandidater if afspilning == 'alle' or (afspilning == 'manuel' and not tidsbesoeg)
            else [kandidater | random] }}
@@ -821,7 +827,7 @@ actions:
       runde_id: "{{ 'nisse_' ~ ((as_timestamp(now()) * 1000000) | int) ~ '_' }}"
       retur: >-
         {% set ns = namespace(poster=[]) %}
-        {% for lys in mulige.alle if leg == 'lys' %}
+        {% for lys in mulige.alle if leg in ['lys','fest','dans','farve','nys','magi'] %}
           {% set cm = state_attr(lys, 'color_mode') %}
           {% set felt = {'color_temp':'color_temp_kelvin','rgb':'rgb_color','rgbw':'rgbw_color',
                          'rgbww':'rgbww_color','hs':'hs_color','xy':'xy_color'}.get(cm, '') %}
@@ -915,7 +921,8 @@ actions:
                       striber: "{{ wled_id if loeje != 'spor' else ([lampe] if lampe in wled_id else []) }}"
                       vaek: "{{ striber | select('in', wled_slukket) | list }}"
                       berorte: "{{ retur | selectattr('id', 'in', [lampe] + striber) | list }}"
-                  - alias: Gem hver berørt lampe én gang før den første ændring
+                  - &gem_lamper
+                    alias: Gem hver berørt lampe én gang før den første ændring
                     repeat:
                       for_each: "{{ berorte }}"
                       sequence:
@@ -1089,10 +1096,18 @@ actions:
                     repeat:
                       for_each: "{{ berorte }}"
                       sequence:
-                        - action: scene.turn_on
-                          continue_on_error: true
-                          target:
-                            entity_id: "{{ repeat.item.scene }}"
+                        - if: "{{ repeat.item.status == 'off' }}"
+                          then:
+                            # En scene kan springe sluk over, hvis HA stadig viser off efter et tænd.
+                            - action: light.turn_off
+                              continue_on_error: true
+                              target:
+                                entity_id: "{{ repeat.item.id }}"
+                          else:
+                            - action: scene.turn_on
+                              continue_on_error: true
+                              target:
+                                entity_id: "{{ repeat.item.scene }}"
                   # Ved flere lamper skrives kun første gang, mens bogmærket stadig er uændret.
                   - &gem_besoeg
                     alias: Gem et automatisk besøg i bogmærket
@@ -1109,111 +1124,167 @@ actions:
                       - delay:
                           milliseconds: 400
 
-  - alias: Slutkontrol før Adaptive Lighting får lamperne tilbage
+  - alias: Afslut lysløjerne
     if: "{{ leg == 'lys' }}"
     then:
-      - delay:
-          milliseconds: 1400
-      - variables:
-          brugte: >-
-            {% set ns = namespace(poster=[]) %}
-            {% for p in retur if states[p.scene] is not none %}
-              {% set ns.poster = ns.poster + [p] %}
-            {% endfor %}
-            {{ ns.poster }}
-          fejl_id: "{{ 'nisse_lys_' ~ this.entity_id.split('.')[1] }}"
-      # Tillad små afrundingsforskelle fra dæmpere og farvekonvertering.
-      - &kontroller_lys
-        alias: Find manglende svar og afvigelser fra lyset før runden
-        variables:
-          berorte: >-
-            {% set ns = namespace(fejl=[]) %}
-            {% for p in brugte %}
-              {% set lys = p.id %}
-              {% set tjek = namespace(fejl=states(lys) != p.status) %}
-              {% if p.status == 'on' and not tjek.fejl %}
-                {% if p.styrke is number and (state_attr(lys,'brightness') | int(-10) - p.styrke) | abs > 3 %}
-                  {% set tjek.fejl = true %}
-                {% endif %}
-                {% if p.effekt and state_attr(lys,'effect') != p.effekt %}
-                  {% set tjek.fejl = true %}
-                {% endif %}
-                {% if p.farve is not none %}
-                  {% set nu = state_attr(lys,p.felt) %}
-                  {% if p.farve is number %}
-                    {% if (nu | float(-100) - p.farve) | abs > 60 %}{% set tjek.fejl = true %}{% endif %}
-                  {% elif nu is not sequence or nu | count != p.farve | count %}
-                    {% set tjek.fejl = true %}
-                  {% else %}
-                    {% set tolerance = 0.015 if p.felt == 'xy_color' else 5 %}
-                    {% for v in p.farve %}
-                      {% if (nu[loop.index0] | float(-100) - v | float(0)) | abs > tolerance %}
-                        {% set tjek.fejl = true %}
-                      {% endif %}
-                    {% endfor %}
-                  {% endif %}
-                {% endif %}
-              {% endif %}
-              {% if tjek.fejl %}{% set ns.fejl = ns.fejl + [p] %}{% endif %}
-            {% endfor %}
-            {{ ns.fejl }}
-      - &gentag_gendannelse
-        if: "{{ berorte | count > 0 }}"
-        then:
-          - *gendan_enkeltvis
+      - &slutkontrol
+        alias: Kontrollér lys før og efter Adaptive Lighting
+        sequence:
+          - variables:
+              brugte: >-
+                {% set ns = namespace(poster=[]) %}
+                {% for p in retur if states[p.scene] is not none %}
+                  {% set ns.poster = ns.poster + [p] %}
+                {% endfor %}
+                {{ ns.poster }}
+              fejl_id: "{{ 'nisse_lys_' ~ this.entity_id.split('.')[1] }}"
           - delay:
-              seconds: 2
-      - *kontroller_lys
-      - *gentag_gendannelse
-      - *kontroller_lys
-      - repeat:
-          for_each: "{{ brugte }}"
-          sequence:
-            - action: scene.delete
-              continue_on_error: true
-              target:
-                entity_id: "{{ repeat.item.scene }}"
-            - if: "{{ profiler | count > 0 }}"
-              then:
+              milliseconds: 1400
+          # Tillad små afrundingsforskelle fra dæmpere og farvekonvertering.
+          - &kontroller_lys
+            alias: Find manglende svar og afvigelser fra lyset før runden
+            variables:
+              berorte: >-
+                {% set ns = namespace(fejl=[]) %}
+                {% for p in brugte %}
+                  {% set lys = p.id %}
+                  {% set tjek = namespace(fejl=states(lys) != p.status) %}
+                  {% if p.status == 'on' and not tjek.fejl %}
+                    {% if p.styrke is number and (state_attr(lys,'brightness') | int(-10) - p.styrke) | abs > 3 %}
+                      {% set tjek.fejl = true %}
+                    {% endif %}
+                    {% if p.effekt and state_attr(lys,'effect') != p.effekt %}
+                      {% set tjek.fejl = true %}
+                    {% endif %}
+                    {% if p.farve is not none %}
+                      {% set nu = state_attr(lys,p.felt) %}
+                      {% if p.farve is number %}
+                        {% if (nu | float(-100) - p.farve) | abs > 60 %}{% set tjek.fejl = true %}{% endif %}
+                      {% elif nu is not sequence or nu | count != p.farve | count %}
+                        {% set tjek.fejl = true %}
+                      {% else %}
+                        {% set tolerance = 0.015 if p.felt == 'xy_color' else 5 %}
+                        {% for v in p.farve %}
+                          {% if (nu[loop.index0] | float(-100) - v | float(0)) | abs > tolerance %}
+                            {% set tjek.fejl = true %}
+                          {% endif %}
+                        {% endfor %}
+                      {% endif %}
+                    {% endif %}
+                  {% endif %}
+                  {% if tjek.fejl %}{% set ns.fejl = ns.fejl + [p] %}{% endif %}
+                {% endfor %}
+                {{ ns.fejl }}
+          - &gentag_gendannelse
+            if: "{{ berorte | count > 0 }}"
+            then:
+              - *gendan_enkeltvis
+              - delay:
+                  seconds: 2
+          - *kontroller_lys
+          - *gentag_gendannelse
+          - *kontroller_lys
+          - variables:
+              mangler: "{{ berorte }}"
+              slukkede: "{{ brugte | selectattr('status','eq','off') | list }}"
+          - alias: Gentag sluk før frigivelse, også når lampen allerede melder slukket
+            if: "{{ slukkede | count > 0 }}"
+            then:
+              - variables:
+                  berorte: "{{ slukkede }}"
+              - *gendan_enkeltvis
+              - delay:
+                  milliseconds: 600
+          - variables:
+              frigiv_kandidater: >-
+                {% set ns = namespace(ids=[]) %}
+                {% for p in brugte if p.status == 'on' or is_state(p.id,'off') %}
+                  {% set ns.ids = ns.ids + [p.id] %}
+                {% endfor %}
+                {{ ns.ids }}
+          - &frigiv_lamper
+            alias: Frigiv nye markeringer samlet for hver aktiv profil
+            repeat:
+              for_each: "{{ profiler }}"
+              sequence:
                 - variables:
-                    lampe: "{{ repeat.item.id }}"
-                    striber: []
-                - &genoptag_lys
-                  alias: Giv de berørte lamper tilbage til Adaptive Lighting
-                  repeat:
-                    for_each: "{{ profiler }}"
-                    sequence:
-                      - variables:
-                          frigiv: >-
-                            {% set berorte = [lampe] + striber + (expand(lampe) | map(attribute='entity_id') | list) %}
-                            {% set nye = (state_attr(repeat.item, 'manual_control') or [])
-                               | select('in', berorte) | reject('in', manuelle) | unique | list %}
-                            {{ nye if leg == 'lys' else nye | select('is_state','on') | list }}
-                      - if: "{{ is_state(repeat.item, 'on') and frigiv | count > 0 }}"
-                        then:
-                          - action: "{{ 'adaptive_lighting.set_manual_control' }}"
-                            continue_on_error: true
-                            data:
-                              entity_id: "{{ repeat.item }}"
-                              lights: "{{ frigiv }}"
-                              manual_control: false
+                    frigiv: >-
+                      {{ (state_attr(repeat.item, 'manual_control') or [])
+                         | select('in', frigiv_kandidater) | reject('in', manuelle) | unique | list }}
+                - if: "{{ is_state(repeat.item, 'on') and frigiv | count > 0 }}"
+                  then:
+                    - action: "{{ 'adaptive_lighting.set_manual_control' }}"
+                      continue_on_error: true
+                      data:
+                        entity_id: "{{ repeat.item }}"
+                        lights: "{{ frigiv }}"
+                        manual_control: false
+          # Et sent svar eller en ny tilpasning kan komme efter første kontrol. Kontrollér
+          # kun strømtilstanden her, så Adaptive Lighting frit kan ændre farve og styrke.
+          - repeat:
+              for_each: [1, 2, 2]
+              sequence:
+                - delay:
+                    seconds: "{{ repeat.item }}"
+                - variables:
+                    berorte: >-
+                      {% set ns = namespace(fejl=[]) %}
+                      {% for p in brugte %}
+                        {% if not is_state(p.id, p.status) %}
+                          {% set ns.fejl = ns.fejl + [p] %}
+                        {% endif %}
+                      {% endfor %}
+                      {{ ns.fejl }}
+                - if: "{{ berorte | count > 0 }}"
+                  then:
+                    - *gendan_enkeltvis
+                    - delay:
+                        milliseconds: 600
+                    # Et skift fra tændt til slukket nulstiller selv manuel styring.
+                    # Undgå endnu en tilpasning af de lamper, der lige er slukket.
+                    - variables:
+                        frigiv_kandidater: "{{ berorte | selectattr('status','eq','on') | map(attribute='id') | list }}"
+                    - *frigiv_lamper
+          - *kontroller_lys
+          - variables:
+              restmangler: "{{ berorte | map(attribute='id') | list }}"
+              berorte: >-
+                {% set ns = namespace(fejl=[]) %}
+                {% for p in brugte %}
+                  {% if not is_state(p.id,p.status) or
+                        (p in mangler and p.status == 'on' and p.id in restmangler) %}
+                    {% set ns.fejl = ns.fejl + [p] %}
+                  {% endif %}
+                {% endfor %}
+                {{ ns.fejl }}
+          - repeat:
+              for_each: "{{ brugte }}"
+              sequence:
+                - action: scene.delete
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ repeat.item.scene }}"
+          - if: "{{ berorte | count > 0 }}"
+            then:
+              - action: persistent_notification.create
+                continue_on_error: true
+                data:
+                  notification_id: "{{ fejl_id }}"
+                  title: Nisseløjer · Tjek lyset
+                  message: >-
+                    Efter lysløjerne kl. {{ now().strftime('%H:%M') }} kunne Home Assistant ikke bekræfte
+                    den oprindelige tilstand. Tjek disse lamper og deres forbindelse.
 
-      - if: "{{ berorte | count > 0 }}"
-        then:
-          - action: persistent_notification.create
-            continue_on_error: true
-            data:
-              notification_id: "{{ fejl_id }}"
-              title: Nisseløjer · Tjek lyset
-              message: >-
-                Efter lysløjerne kl. {{ now().strftime('%H:%M') }} kunne Home Assistant ikke bekræfte
-                den oprindelige tilstand for {{ berorte | map(attribute='id') | join(', ') }}.
-                Tjek lamperne og forbindelsen til dem.
-        else:
-          - action: persistent_notification.dismiss
-            continue_on_error: true
-            data:
-              notification_id: "{{ fejl_id }}"
+                    {% for p in berorte %}
+
+                    • {{ p.id }} · skulle være {{ 'slukket' if p.status == 'off' else 'tændt' }},
+                    melder {{ {'on':'tændt', 'off':'slukket', 'unavailable':'utilgængelig'}.get(states(p.id), 'ukendt') }}.
+                    {% endfor %}
+            else:
+              - action: persistent_notification.dismiss
+                continue_on_error: true
+                data:
+                  notification_id: "{{ fejl_id }}"
       # Dashboardets egen Lysløjer-knap er altid lydløs. Start følger stadig talevalget.
       - if: "{{ kortvalg == 'lys' }}"
         then:
@@ -1340,10 +1411,9 @@ actions:
                       striber: "{{ wled_id }}"
                       basis: "{{ state_attr(legelys, 'brightness') | int(120) }}"
                       anden: "{{ basis - 48 if basis > 150 else basis + 48 }}"
-                  - action: scene.create
-                    data:
-                      scene_id: "{{ legescene }}"
-                      snapshot_entities: "{{ ([legelys] + striber) | unique | list }}"
+                  - variables:
+                      berorte: "{{ retur | selectattr('id','in',[legelys] + striber) | list }}"
+                  - *gem_lamper
                   - *husk_striber
                   - *vis_striber
                   - repeat:
@@ -1358,18 +1428,8 @@ actions:
                             transition: 1
                         - delay:
                             milliseconds: 1450
-                  - action: scene.turn_on
-                    target:
-                      entity_id: "{{ 'scene.' ~ legescene }}"
-                  - action: scene.delete
-                    continue_on_error: true
-                    target:
-                      entity_id: "{{ 'scene.' ~ legescene }}"
-                  - if: "{{ profiler | count > 0 }}"
-                    then:
-                      - delay:
-                          milliseconds: 400
-                      - *genoptag_lys
+                  - *gendan_enkeltvis
+                  - *slutkontrol
               - wait_template: "{{ states(hoejttaler) in ['idle', 'off'] }}"
                 timeout: "00:01:00"
                 continue_on_timeout: true
@@ -1417,11 +1477,9 @@ actions:
                           startfarve: "{{ range(5) | random }}"
                       - if: "{{ fest.alle | count > 0 }}"
                         then:
-                          - alias: Gem alle festlamper lige før første farveskift
-                            action: scene.create
-                            data:
-                              scene_id: "{{ legescene }}"
-                              snapshot_entities: "{{ fest.alle }}"
+                          - variables:
+                              berorte: "{{ retur | selectattr('id','in',fest.alle) | list }}"
+                          - *gem_lamper
                           - alias: Spil den valgte julemelodi efter invitationen
                             if: "{{ festmusik | trim | length > 0 }}"
                             then:
@@ -1551,28 +1609,7 @@ actions:
                                       {% set rest = (trin + 1) * 1250 - (as_timestamp(now()) - feststart) * 1000 %}
                                       {{ [1250, [750, rest | round(0) | int] | max] | min }}
                           - *nulstil_slukkede
-                          - alias: Gendan lyset efter festen
-                            action: scene.turn_on
-                            continue_on_error: true
-                            target:
-                              entity_id: "{{ 'scene.' ~ legescene }}"
-                            data:
-                              transition: 1
-                          - delay:
-                              milliseconds: 1500
-                          - action: scene.delete
-                            continue_on_error: true
-                            target:
-                              entity_id: "{{ 'scene.' ~ legescene }}"
-                          - if: "{{ profiler | count > 0 }}"
-                            then:
-                              - repeat:
-                                  for_each: "{{ fest.alle }}"
-                                  sequence:
-                                    - variables:
-                                        lampe: "{{ repeat.item }}"
-                                        striber: []
-                                    - *genoptag_lys
+                          - *gendan_enkeltvis
 
                       - if: "{{ festmusik | trim | length > 0 and juster }}"
                         then:
@@ -1592,6 +1629,10 @@ actions:
                           entity_id: "{{ hoejttaler }}"
                         data:
                           volume_level: "{{ oprindelig }}"
+
+                  - if: "{{ leg == 'fest' }}"
+                    then:
+                      - *slutkontrol
 
                   - alias: Gem kun et afsnit, der er spillet færdigt
                     if: "{{ leg == 'bog' and gemt != (dag ~ '|' ~ nummer) }}"
@@ -1625,10 +1666,9 @@ actions:
                       - *find_wled
                       - variables:
                           striber: "{{ wled_id }}"
-                      - action: scene.create
-                        data:
-                          scene_id: "{{ legescene }}"
-                          snapshot_entities: "{{ ([legelys] + striber) | unique | list }}"
+                      - variables:
+                          berorte: "{{ retur | selectattr('id','in',[legelys] + striber) | list }}"
+                      - *gem_lamper
                       - *husk_striber
                       - *vis_striber
                       - action: light.turn_on
@@ -1658,20 +1698,8 @@ actions:
                         else:
                           - delay:
                               seconds: "{{ varighed }}"
-                      - action: scene.turn_on
-                        target:
-                          entity_id: "{{ 'scene.' ~ legescene }}"
-                        data:
-                          transition: 2
-                      - action: scene.delete
-                        continue_on_error: true
-                        target:
-                          entity_id: "{{ 'scene.' ~ legescene }}"
-                      - if: "{{ profiler | count > 0 }}"
-                        then:
-                          - delay:
-                              milliseconds: 2400
-                          - *genoptag_lys
+                      - *gendan_enkeltvis
+                      - *slutkontrol
 
             else:
               - alias: Hvis talen aldrig startede, fortryd en midlertidig forhøjelse

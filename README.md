@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.14.1
+### Kom i gang · v1.14.2
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne, skriv eventuelt **Nissens navn** og gem. **Kør handlinger** starter et besøg med det samme.
@@ -312,13 +312,15 @@ Tænd strippen for at bruge alle legene. Nisseblink, Små fodspor og Nissefest k
 
 ### Adaptive Lighting
 
-**Flere indstillinger → Genoptag Adaptive Lighting** er slået til som standard. Nissen finder selv aktive profiler. Du behøver ingen ekstra hjælpere. Vælg helst lamperne enkeltvis.
+**Flere indstillinger → Genoptag Adaptive Lighting** er slået til som standard. Nissen finder selv aktive profiler og springer lamper over, som allerede er markeret som manuelt styret. Slukkede profiler forbliver slukkede.
 
-Nissen springer lamper over, hvis Adaptive Lighting allerede har markeret dem som manuelt styret. Slukkede profiler forbliver slukkede.
+Nissen gemmer kun scener for de lamper, der deltager. Hvis Home Assistant kan opdele en lysgruppe i de enkelte lamper, får hver lampe sin egen gendannelse. Det gælder også, når kun nogle af gruppens lamper var tændt.
 
-Ved **Lysløjer** gemmer nissen hver berørt lampe én gang inden første ændring og gendanner den efter hver løje. Til sidst tjekker den tænd/sluk, lysstyrke, farve og effekt, når lampen oplyser dem. Hvis en lampe mangler at vende tilbage, prøver nissen igen op til to gange. Derefter frigiver nissen nye manuelle markeringer for de berørte lamper, så Adaptive Lighting kan følge sit normale program.
+Lamper, der var slukket ved start, får en direkte slukkommando. Nissen gentager den inden frigivelsen til Adaptive Lighting, selv hvis Home Assistant allerede viser lampen som slukket. Vil du helt undgå at tænde slukkede lamper, kan du slå **Lysløjer → Dril kun med tændte lamper** til.
 
-Kan Home Assistant stadig ikke bekræfte en lampe, viser **Notifikationer → Nisseløjer · Tjek lyset** tidspunkt og entitets-id. Beskeden forsvinder efter næste vellykkede runde. Lad løjerne køre færdig, da et manuelt stop eller en genstart kan afbryde gendannelsen.
+For tændte lamper kontrollerer nissen også lysstyrke, farve og effekt, når lampen oplyser dem. Efter eventuelle nye forsøg frigiver nissen de nye manuelle markeringer. I de næste cirka fem sekunder retter den kun tænd/sluk, så Adaptive Lighting kan justere lysstyrke og farve. Vent med at ændre de berørte lamper, til runden er slut.
+
+Kan Home Assistant stadig ikke bekræfte en lampe, viser **Notifikationer → Nisseløjer · Tjek lyset** tidspunkt, entitets-id og forventet og meldt tænd/sluk-tilstand. Beskeden forsvinder efter næste vellykkede runde. Et manuelt stop eller en genstart kan afbryde gendannelsen.
 
 Hvis en lampe hænger i manuel styring fra en tidligere version, så sluk og tænd den én gang i Home Assistant. Under **Udviklerværktøjer → Tilstande** kan du se, om lampen stadig står i `manual_control` på profilens hovedkontakt.
 
