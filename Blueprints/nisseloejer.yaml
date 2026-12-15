@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.8.1"
+  name: "🎅 Nisseløjer med lyset · v1.9.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -10,7 +10,9 @@ blueprint:
     Vil du begrænse besøgene til en bestemt aftale? Åbn **Kalender**.
     Vil du lege med lyd? Åbn **Højttaler og leg**. Tale er slået fra som standard.
 
-    [Hent seks knapper til dashboardet](https://github.com/mrmultifunk/home-assistant-blueprints#nissens-dashboard)
+    **Nissefest** er kun til manuel start. Nissen inviterer først til dans, og så skifter de valgte lamper farve og styrke i cirka 20 sekunder.
+
+    [Hent syv knapper til dashboardet](https://github.com/mrmultifunk/home-assistant-blueprints#nissens-dashboard)
   input:
     lys:
       name: Hvilke lamper må nissen bruge?
@@ -87,6 +89,8 @@ blueprint:
                   value: lys
                 - label: "Lydprøve – kun tale"
                   value: lydproeve
+                - label: "Nissefest – alle valgte lys efter en invitation"
+                  value: fest
                 - label: "Overrask mig"
                   value: overraskelse
                 - label: "Nissens morgenmad"
@@ -303,7 +307,7 @@ blueprint:
             boolean: {}
         startknapper:
           name: Egne startknapper
-          description: Valgfrit. Brug en knaphjælper til en fast leg eller til Trylleordet. Dashboardkortets seks knapper virker uden hjælpere.
+          description: Valgfrit. Brug en knaphjælper til en fast leg eller til Trylleordet. Dashboardkortets syv knapper virker uden hjælpere.
           default: []
           selector:
             entity:
@@ -415,9 +419,9 @@ variables:
   valg: >-
     {% if tidsbesoeg %}lys
     {% elif not knapstart %}{{ morgenleg }}
-    {% elif kortvalg %}{{ kortvalg if kortvalg in ['lys','overraskelse','mad','farve','dans','nys','lydproeve'] else 'ukendt' }}
+    {% elif kortvalg %}{{ kortvalg if kortvalg in ['lys','overraskelse','mad','farve','dans','nys','lydproeve','fest'] else 'ukendt' }}
     {% elif menu %}
-      {% set navne = {"lysløjer": "lys", "lydprøve": "lydproeve", "overrask mig": "overraskelse", "nissens morgenmad": "mad", "farvejagten": "farve", "nissedans": "dans", "nissen nyser": "nys", "dagens nissehistorie": "bog", "skattejagt": "skat", "den forsvundne sok": "sok", "trylleordet": "magi"} %}
+      {% set navne = {"lysløjer": "lys", "nissefest": "fest", "lydprøve": "lydproeve", "overrask mig": "overraskelse", "nissens morgenmad": "mad", "farvejagten": "farve", "nissedans": "dans", "nissen nyser": "nys", "dagens nissehistorie": "bog", "skattejagt": "skat", "den forsvundne sok": "sok", "trylleordet": "magi"} %}
       {{ navne.get(states(menu) | lower | trim, 'ukendt') }}
     {% else %}{{ knapleg }}{% endif %}
   valgte: !input lys
@@ -436,7 +440,7 @@ conditions:
       - alias: Manuel start fra nissens dashboard
         condition: template
         value_template: >-
-          {{ kortvalg | default('') in ['lys','overraskelse','mad','farve','dans','nys','lydproeve']
+          {{ kortvalg | default('') in ['lys','overraskelse','mad','farve','dans','nys','lydproeve','fest']
              and this.state == 'on' }}
       - alias: Et nyt tryk på en startknap
         condition: template
@@ -607,6 +611,10 @@ actions:
       legetekst: >-
         {% if leg == 'lydproeve' %}
           Godmorgen fra nissen. Jeg har sat risengrøden på bordet. Kan I høre mig helt hen til den anden ende af køkkenet?
+        {% elif leg == 'fest' %}
+          Ho ho, det er jeres nisse! Jeg har inviteret lamperne til fest.
+          Om lidt danser lyset i hele huset. Vil I danse med?
+          Find jeres bedste nissevrik. En, to, tre, nu er der nissefest!
         {% elif leg == 'mad' %}
           {{ ['Godmorgen fra nissen. Jeg kom til at dække bord med en tandbørste. Hvad ville I bruge til at spise risengrød med?',
               'Godmorgen fra nissen. Min pandekage ligner en elefant. Hvad skal jeg bruge til snablen? En banan eller en agurk?',
@@ -628,6 +636,9 @@ actions:
         {% endif %}
 
   - choose:
+      - conditions: "{{ leg == 'fest' and (not knapstart or not mulige.alle) }}"
+        sequence:
+          - stop: Nissefest kræver manuel start og mindst én tilgængelig lampe.
       - conditions: "{{ leg == 'ukendt' }}"
         sequence:
           - stop: Vælg et gyldigt navn i dashboardets rullemenu.
@@ -815,7 +826,7 @@ actions:
         {{ tale_ok and hoejttaler and stemme and (leg != 'lys' or hilsner | trim | length > 0) }}
       lydproeve_id: "{{ 'nisse_lyd_' ~ this.entity_id.split('.')[1] }}"
 
-  - if: "{{ leg == 'lydproeve' }}"
+  - if: "{{ leg in ['lydproeve','fest'] }}"
     then:
       - action: persistent_notification.dismiss
         continue_on_error: true
@@ -949,6 +960,129 @@ actions:
                       volume_level: "{{ oprindelig }}"
               - if: "{{ wait.completed }}"
                 then:
+                  - alias: Nissefest efter den afsluttede invitation
+                    if: "{{ leg == 'fest' and knapstart }}"
+                    then:
+                      - variables:
+                          # Bland rækkefølgen inden for hver lampetype og fordel farvepærerne på flere hold.
+                          fest: >-
+                            {% set ns = namespace(laast=manuelle, farve=[], hvid=[], kontakt=[], taendt=[]) %}
+                            {% for profil in profiler if is_state(profil, 'on') %}
+                              {% set ns.laast = ns.laast + (state_attr(profil, 'manual_control') or []) %}
+                            {% endfor %}
+                            {% for lys in mulige.alle %}
+                              {% if not (is_state(lys, 'on') or (not kun_taendte and is_state(lys, 'off'))) %}
+                                {% continue %}
+                              {% endif %}
+                              {% if lys in ns.laast or expand(lys) | map(attribute='entity_id') | select('in', ns.laast) | list %}
+                                {% continue %}
+                              {% endif %}
+                              {% set modes = state_attr(lys, 'supported_color_modes') or [] %}
+                              {% set post = dict(id=lys, orden=range(10000) | random) %}
+                              {% if modes | select('in', ['rgb','rgbw','rgbww','hs','xy']) | list %}
+                                {% set ns.farve = ns.farve + [post] %}
+                              {% elif state_attr(lys, 'brightness') is number or modes | select('in', ['brightness','color_temp','white']) | list %}
+                                {% set ns.hvid = ns.hvid + [post] %}
+                              {% else %}
+                                {% set ns.kontakt = ns.kontakt + [post] %}
+                                {% if is_state(lys, 'on') %}{% set ns.taendt = ns.taendt + [lys] %}{% endif %}
+                              {% endif %}
+                            {% endfor %}
+                            {% set farve = ns.farve | sort(attribute='orden') | map(attribute='id') | list %}
+                            {% set hvid = ns.hvid | sort(attribute='orden') | map(attribute='id') | list %}
+                            {% set kontakt = ns.kontakt | sort(attribute='orden') | map(attribute='id') | list %}
+                            {{ dict(alle=farve+hvid+kontakt, farve=farve, hvid=hvid, kontakt=kontakt, taendt=ns.taendt) }}
+                          holdantal: "{{ [4, [2, fest.alle | count] | max] | min }}"
+                          palet: "{{ [[255,45,38],[38,225,110],[255,154,25],[65,135,255],[240,72,194]] }}"
+                          startfarve: "{{ range(5) | random }}"
+                      - if: "{{ fest.alle | count > 0 }}"
+                        then:
+                          - alias: Gem alle festlamper lige før første farveskift
+                            action: scene.create
+                            data:
+                              scene_id: "{{ legescene }}"
+                              snapshot_entities: "{{ fest.alle }}"
+                          - alias: Lad et nyt hold lyse op, mens det forrige dæmpes
+                            repeat:
+                              count: 16
+                              sequence:
+                                - variables:
+                                    trin: "{{ repeat.index - 1 }}"
+                                    nuhold: "{{ fest.alle[(trin % holdantal)::holdantal] }}"
+                                    foer: "{{ fest.alle[((trin - 1) % holdantal)::holdantal] if trin else [] }}"
+                                    farver: "{{ nuhold | select('in', fest.farve) | list }}"
+                                    hvide: "{{ nuhold | select('in', fest.hvid) | list }}"
+                                    daemp: "{{ foer | reject('in', fest.kontakt) | list }}"
+                                    taend: >-
+                                      {{ (nuhold | select('in', fest.kontakt) | reject('in', fest.taendt) | list)
+                                         + (foer | select('in', fest.taendt) | list) }}
+                                    sluk: >-
+                                      {{ (nuhold | select('in', fest.taendt) | list)
+                                         + (foer | select('in', fest.kontakt) | reject('in', fest.taendt) | list) }}
+                                - if: "{{ farver | count > 0 }}"
+                                  then:
+                                    - action: light.turn_on
+                                      continue_on_error: true
+                                      target:
+                                        entity_id: "{{ farver }}"
+                                      data:
+                                        rgb_color: "{{ palet[(startfarve + trin) % 5] }}"
+                                        brightness_pct: 65
+                                        transition: 1
+                                - if: "{{ hvide | count > 0 }}"
+                                  then:
+                                    - action: light.turn_on
+                                      continue_on_error: true
+                                      target:
+                                        entity_id: "{{ hvide }}"
+                                      data:
+                                        brightness_pct: 65
+                                        transition: 1
+                                - if: "{{ taend | count > 0 }}"
+                                  then:
+                                    - action: light.turn_on
+                                      continue_on_error: true
+                                      target:
+                                        entity_id: "{{ taend }}"
+                                - if: "{{ daemp | count > 0 }}"
+                                  then:
+                                    - action: light.turn_on
+                                      continue_on_error: true
+                                      target:
+                                        entity_id: "{{ daemp }}"
+                                      data:
+                                        brightness_pct: 20
+                                        transition: 1
+                                - if: "{{ sluk | count > 0 }}"
+                                  then:
+                                    - action: light.turn_off
+                                      continue_on_error: true
+                                      target:
+                                        entity_id: "{{ sluk }}"
+                                - delay:
+                                    milliseconds: 1250
+                          - alias: Gendan lyset efter festen
+                            action: scene.turn_on
+                            continue_on_error: true
+                            target:
+                              entity_id: "{{ 'scene.' ~ legescene }}"
+                            data:
+                              transition: 1
+                          - delay:
+                              milliseconds: 1500
+                          - action: scene.delete
+                            continue_on_error: true
+                            target:
+                              entity_id: "{{ 'scene.' ~ legescene }}"
+                          - if: "{{ profiler | count > 0 }}"
+                            then:
+                              - repeat:
+                                  for_each: "{{ fest.alle }}"
+                                  sequence:
+                                    - variables:
+                                        lampe: "{{ repeat.item }}"
+                                    - *genoptag_lys
+
                   - alias: Gem kun et afsnit, der er spillet færdigt
                     if: "{{ leg == 'bog' and gemt != (dag ~ '|' ~ nummer) }}"
                     then:
@@ -1020,14 +1154,14 @@ actions:
                     Nissen sendte en talebesked, men højttaleren meldte ikke afspilning inden for 15 sekunder.
                     Tjek loggen for fejl fra {{ stemme }} og Cast.
               - &vis_lydfejl
-                alias: Vis årsagen, hvis lydprøven ikke kunne gennemføres
-                if: "{{ leg == 'lydproeve' and lydfejl | trim | length > 0 }}"
+                alias: Vis årsagen, hvis lydprøven eller invitationen ikke kunne afspilles
+                if: "{{ leg in ['lydproeve','fest'] and lydfejl | trim | length > 0 }}"
                 then:
                   - action: persistent_notification.create
                     continue_on_error: true
                     data:
                       notification_id: "{{ lydproeve_id }}"
-                      title: Nisseløjer · Lydprøve
+                      title: "{{ 'Nisseløjer · Nissefest' if leg == 'fest' else 'Nisseløjer · Lydprøve' }}"
                       message: |-
                         {{ lydfejl | trim }}
 
@@ -1040,7 +1174,7 @@ actions:
                 eller blev optaget. Tjek den aktuelle lydstyrke og prøv igen.
           - *vis_lydfejl
     else:
-      - if: "{{ leg == 'lydproeve' }}"
+      - if: "{{ leg in ['lydproeve','fest'] }}"
         then:
           - variables:
               lydfejl: >-
