@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.15.1
+### Kom i gang · v1.15.2
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne, skriv eventuelt **Nissens navn** og gem. **Kør handlinger** starter et besøg med det samme.
@@ -347,11 +347,11 @@ Hvis lydprøven når frem til højttalerkontrollen og bliver blokeret, kan du se
 
 ### Fjollelyde
 
-Tryk på **Fjollelyde** for en tilfældig replik og en lyd. Hold knappen inde for altid at få “Vær stille, vær stille, min røv skal spille!” efterfulgt af en [kæmpeprut](Audio/Kaempeprut.mp3). De øvrige lyde er [numsetrompeten](Audio/Numsetrompet.mp3), [hoppehuen](Audio/Hoppehue.mp3) og [kælketuren](Audio/Kaelk.mp3).
+Tryk på **Fjollelyde** for et tilfældigt klip. Hold knappen inde for altid at få “Vær stille, vær stille, min røv skal spille!” efterfulgt af en [kæmpeprut](Audio/Fjollelyde/Kaempeprut.mp3). De øvrige klip er [numsetrompeten](Audio/Fjollelyde/Numsetrompet.mp3), [hoppehuen](Audio/Fjollelyde/Hoppehue.mp3) og [kælketuren](Audio/Fjollelyde/Kaelk.mp3).
 
-Fjollelyde kører kun fra dashboardet og ændrer ingen lamper. Brug den samme højttaler, stemme og lydstyrke som til Lydprøve. Højttaleren skal kunne hente MP3-filer fra GitHub. Du behøver ingen ekstra hjælpere.
+Som standard henter højttaleren ét færdigt klip fra GitHub med dansk, syntetisk nissestemme (eSpeak NG) og lydeffekt. Det bruger ingen talekvote. Vælg en højttaler og tillad manuel tale. Lydstyrken følger dine normale indstillinger. Knappen ændrer ingen lamper og kræver ingen ekstra hjælpere.
 
-Hvis højttaleren ikke bekræfter talen inden for 15 sekunder, prøver nissen at afspille lydeffekten alene, når højttaleren er ledig og lydstyrken er bekræftet. Se **Notifikationer → Nisseløjer · Fjollelyde** for at finde ud af, om det var talen eller MP3-filen, der manglede svar.
+Vil du bruge din valgte stemme, så slå **Flere indstillinger → Brug den valgte taletjeneste til Fjollelyde** til. Så læser taletjenesten replikken op, før effekten afspilles. Hvis højttaleren ikke bekræfter talen inden for 15 sekunder, forsøger nissen at spille det samlede klip, når højttaleren er ledig og lydstyrken er bekræftet.
 
 ### Nissefest
 
