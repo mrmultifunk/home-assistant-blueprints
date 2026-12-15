@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.8.1
+### Kom i gang · v1.9.0
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne og gem. **Kør handlinger** starter et besøg med det samme.
@@ -305,22 +305,30 @@ Prøven bruger samme sætning, stemme og indstilling for lydstyrke ved hver afsp
 
 Hvis lydprøven når frem til højttalerkontrollen og bliver blokeret, kan du se hvorfor i **Notifikationer** i Home Assistant. Prøv igen, når højttaleren er ledig og har lyd på. Den næste lydprøve fjerner den gamle besked.
 
+### Nissefest
+
+Tryk på **Nissefest** på det opdaterede dashboard, eller vælg legen som handling for din startknap under **Højttaler og leg**. Tillad manuel tale og vælg højttaler og stemme. Festen starter kun manuelt. Den indgår hverken i **Overrask mig**, de tilfældige besøg eller morgenrutinen.
+
+Nissen inviterer til dans. Lyset starter først, når højttaleren har meldt afspilning og derefter er blevet ledig igen. Ved problemer med afspilningen kan du se en besked i Home Assistants notifikationer.
+
+De valgte lamper fordeles tilfældigt på op til fire hold. Farvepærer skifter mellem fem farver, dæmpbare lamper pulserer mellem 20 og 65 %, og rene tænd/sluk-lamper blinker på skift. Festen varer cirka 20 sekunder plus den tid, lamperne bruger på at svare. Både tændte og slukkede lamper deltager, medmindre du har valgt **Dril kun med tændte lamper**. Nissen respekterer også indstillingen for Adaptive Lighting. Lad festen køre færdig, så nissen kan gendanne lyset.
+
 ### Nissens dashboard
 
-[Kopiér kortet med seks knapper](Dashboard/nissens_dashboard.yaml) · [Åbn som rå YAML](https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/main/Dashboard/nissens_dashboard.yaml)
+[Kopiér kortet med syv knapper](Dashboard/nissens_dashboard.yaml) · [Åbn som rå YAML](https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/main/Dashboard/nissens_dashboard.yaml)
 
 Kortet bruger Home Assistants indbyggede knapper og kræver ingen hjælpere.
 
 1. Find automationens entitets-id under **Udviklerværktøjer → Tilstande**.
-2. Vælg **Tilføj kort → Manuelt** på dashboardet. Indsæt kortet og erstat `automation.nisse` på linjen med `&nisse` med dit eget id. Lad `&nisse` og `*nisse` stå, så alle seks knapper bruger samme automation.
+2. Vælg **Tilføj kort → Manuelt** på dashboardet. Indsæt kortet og erstat `automation.nisse` på linjen med `&nisse` med dit eget id. Lad `&nisse` og `*nisse` stå, så alle syv knapper bruger samme automation.
 3. Gem og tryk på **Lysløjer**. Kortet viser, om automationen er tilgængelig, om den kører, og hvornår den sidst startede. Hvis du skifter id senere, kan Home Assistant have skrevet det ud ved hver knap. Ret i så fald alle forekomster.
 
 **Hvis der ikke sker noget**, så tjek først, om tidspunktet for seneste start ændrer sig. Hvis det står stille, så tjek id, ekstra betingelser og om en leg allerede er i gang. Hvis det ændrer sig, så åbn automationens seneste sporing. Kalenderen, lampens egenskaber og højttalerens tilstand kan stoppe legen efter start. En start er ingen garanti for, at hele legen blev gennemført.
 
-**Lysløjer** virker uden tale. **Overrask mig**, **Nissens morgenmad**, **Farvejagten**, **Nissedans** og **Nissen nyser** kræver, at manuel tale er tilladt. Knapperne følger kalenderen og ekstra betingelser og virker kun, når automationen er slået til. De vælger legen direkte uden at ændre din morgenrutine.
+**Lysløjer** virker uden tale. **Overrask mig**, **Nissens morgenmad**, **Farvejagten**, **Nissedans**, **Nissen nyser** og **Nissefest** kræver, at manuel tale er tilladt. Knapperne følger kalenderen og ekstra betingelser og virker kun, når automationen er slået til. De vælger legen direkte uden at ændre din morgenrutine.
 
 <details>
-<summary>Alle otte lege, bogmærket og trylleordet</summary>
+<summary>Alle ni lege, bogmærket og trylleordet</summary>
 
 Under **Højttaler og leg** kan du vælge, hvad din egen startknap og **Kør handlinger** starter. Skattejagt, sok og trylleord kræver forberedelse og kan kun vælges ved manuel start. Udfyld felterne under **Skattejagt, sok og trylleord**. Brug **Dagens nissehistorie** til bogmærket.
 
@@ -330,6 +338,7 @@ Under **Højttaler og leg** kan du vælge, hvad din egen startknap og **Kør han
 | Farvejagten | Nissen siger en farve. Lampen viser den i 20 sekunder, mens børnene finder noget i samme farve. | En tændt farvepære |
 | Nissedans | Nissen inviterer til pingvindans, mens lampen skifter roligt i styrke. | En tændt dæmpbar lampe |
 | Nissen nyser | Nissen fortæller om en fjer og siger et lille atju. Lampen bliver rød i fem sekunder. | En tændt farvepære |
+| Nissefest | Efter en invitation danser lyset i cirka 20 sekunder. | Mindst én tilgængelig lampe, en højttaler og manuel start |
 | Skattejagt | Nissen læser dit eget spor op. | Gem skatten og udfyld sporet. Kun manuel start |
 | Den forsvundne sok | Nissen beder om hjælp til at finde sin sok. | Gem sokken og udfyld sporet. Kun manuel start |
 | Dagens nissehistorie | Fnuller finder en lille lyd i sin vante. Historien har 14 afsnit. | En teksthjælper til bogmærket |
@@ -432,6 +441,7 @@ Nissens morgenmad
 Farvejagten
 Nissedans
 Nissen nyser
+Nissefest
 Skattejagt
 Den forsvundne sok
 Dagens nissehistorie
