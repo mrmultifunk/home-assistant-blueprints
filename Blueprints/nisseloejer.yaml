@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.11.0"
+  name: "🎅 Nisseløjer med lyset · v1.12.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -21,6 +21,12 @@ blueprint:
           multiple: true
           filter:
             - domain: light
+    nissenavn:
+      name: Nissens navn
+      description: Skriv nissens navn til hilsner, lege og historien. Du kan også skrive {navn} i dine egne tekster. Lad feltet stå tomt for at beholde de oprindelige replikker.
+      default: ""
+      selector:
+        text: {}
     kalenderfilter:
       name: Kalender
       icon: mdi:calendar-check
@@ -260,18 +266,18 @@ blueprint:
       name: Dagens nissehistorie
       icon: mdi:book-open-page-variant
       collapsed: true
-      description: Vælg Dagens nissehistorie som manuel leg eller morgenleg. Historien fortsætter med højst ét nyt afsnit pr. dag og følger altid et valgt kalenderfilter.
+      description: Bogmærket husker også automatiske besøg og Julemix, selv hvis du aldrig bruger historien. Historien fortsætter med højst ét nyt afsnit pr. dag og følger altid et valgt kalenderfilter.
       input:
         bogmaerke:
           name: Bogmærke
-          description: Opret en tom teksthjælper med mindst 16 tegn under Indstillinger → Enheder og tjenester → Hjælpere. Julemix husker også sin plads her. Tøm hjælperen for at nulstille både historien og musikken.
+          description: Opret en tom teksthjælper med mindst 16 tegn under Indstillinger → Enheder og tjenester → Hjælpere. Brug mindst 80 tegn for at gemme de seneste fem automatiske besøg. Tøm hjælperen for at nulstille historien, Julemix og besøgene.
           default: ""
           selector:
             entity:
               filter:
                 - domain: input_text
         kapitler:
-          name: Historien om Fnuller og den lille lyd
+          name: Historien om nissen og den lille lyd
           description: Ét afsnit pr. linje. Lad sidste afsnit være en afslutning. Det kan høres igen, indtil du nulstiller bogmærket.
           default: |-
             En morgen fandt nissen Fnuller en lyd i sin vante. Pling, sagde den. Det var en meget lille lyd. Så lille, at den kunne sidde på en rosin.
@@ -390,7 +396,7 @@ blueprint:
             text: {}
         hilsner:
           name: Hvad skal nissen sige?
-          description: Skriv én kort hilsen pr. linje. Nissen vælger en tilfældig linje.
+          description: Skriv én kort hilsen pr. linje. Brug {navn} til nissens navn. Nissen vælger en tilfældig linje.
           default: |-
             Hej fra nissen. Jeg kom til at tage to venstresokker på. Nu går jeg rundt i ring!
             Hej fra nissen. Jeg har opfundet en ny dans. Kan I vrikke med næsen og stå på ét ben?
@@ -415,6 +421,8 @@ triggers:
   - triggers: !input morgenstart
 
 variables:
+  navn_input: !input nissenavn
+  navn: "{{ navn_input | default('', true) | trim }}"
   kalender: !input kalender
   titel: !input titel
   manuel_uden_kalender: !input manuel_uden_kalender
@@ -621,14 +629,24 @@ actions:
         {% else %}{{ knapper | first | default('') }}{% endif %}
       dag: "{{ now().date().isoformat() }}"
       afsnit: "{{ kapitler.splitlines() | map('trim') | reject('equalto','') | list if leg == 'bog' else [] }}"
-      # Bogmærke: dato|afsnit, evt. fulgt af ~1, ~2 eller ~3 for seneste melodi.
-      maerke: "{{ states(bogmaerke) if leg in ['fest','bog'] and bogmaerke else '' }}"
-      gemt: "{{ maerke.split('~')[0] if maerke != 'unknown' else '' }}"
-      sidstesang: "{{ maerke.split('~')[-1] | int(0) if '~' in maerke else 0 }}"
+      # Dato|afsnit og ~sang er valgfrie. Hvert besøg fylder 13 tegn (# + unix-tid + kilde + leg).
+      maerke: "{{ states(bogmaerke) if bogmaerke else '' }}"
+      bogdel: "{{ maerke.split('#')[0] if maerke != 'unknown' else '' }}"
+      gemt: "{{ bogdel.split('~')[0] }}"
+      sidstesang: "{{ bogdel.split('~')[-1] | int(0) if '~' in bogdel else 0 }}"
+      plads: "{{ state_attr(bogmaerke, 'max') | int(0) if bogmaerke else 0 }}"
       kan_huske: >-
-        {{ bogmaerke != '' and state_attr(bogmaerke, 'max') | int(0) >= 16
-           and state_attr(bogmaerke, 'min') | int(0) == 0
-           and (maerke == 'unknown' or maerke is match('^([0-9]{4}-[0-9]{2}-[0-9]{2}[|][0-9]{1,2})?(~[123])?$')) }}
+        {{ bogmaerke != '' and plads >= 16 and state_attr(bogmaerke, 'min') | int(0) == 0
+           and (maerke == 'unknown' or maerke is match('^([0-9]{4}-[0-9]{2}-[0-9]{2}[|][0-9]{1,2})?(~[123])?(#[0-9]{10}[am][bsgjhlfndtk]){0,5}$')) }}
+      antal_pladser: "{{ [5, [(plads - 15) // 13, 0] | max] | min if kan_huske else 0 }}"
+      historik: "{{ maerke[bogdel | length:] if kan_huske and maerke != 'unknown' else '' }}"
+      besoeg: >-
+        {% set kode = {'blink':'b','spor':'s','gab':'g','jul':'j','hop':'h','lys':'l',
+                       'farve':'f','nys':'n','dans':'d','mad':'t','bog':'k'} %}
+        {% set aktivitet = program[0] if program | count == 1 else leg %}
+        {% if not knapstart and antal_pladser and aktivitet in kode %}
+          {{ '#' ~ (as_timestamp(now()) | int) ~ ('a' if tidsbesoeg else 'm') ~ kode[aktivitet] }}
+        {% else %}{{ '' }}{% endif %}
       julemix: >-
         {{ leg == 'fest' and musikvalg | trim in ['julemix', 'https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/7736bf537995838db28960793e3ad0cc9d69e2bc/Audio/Nissevrik.mp3'] }}
       sangnr: >-
@@ -827,6 +845,17 @@ actions:
                     action: scene.turn_on
                     target:
                       entity_id: "{{ 'scene.' ~ scene_navn }}"
+                  # Ved flere lamper skrives kun første gang, mens bogmærket stadig er uændret.
+                  - &gem_besoeg
+                    alias: Gem et automatisk besøg i bogmærket
+                    if: "{{ besoeg and states(bogmaerke) == maerke }}"
+                    then:
+                      - action: input_text.set_value
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ bogmaerke }}"
+                        data:
+                          value: "{{ bogdel ~ besoeg ~ historik[:13 * (antal_pladser - 1)] }}"
                   - alias: Fjern den midlertidige scene
                     action: scene.delete
                     continue_on_error: true
@@ -915,7 +944,19 @@ actions:
           oprindelig: "{{ state_attr(hoejttaler, 'volume_level') | float(0) }}"
           loft: "{{ [1.0, [0.01, lydloft | float(15) / 100] | max] | min }}"
           juster: "{{ oprindelig > loft or (fast_lydstyrke and oprindelig < loft - 0.001) }}"
-          besked: "{{ legetekst if leg != 'lys' else hilsner.splitlines() | map('trim') | reject('equalto', '') | list | random }}"
+          replik: "{{ legetekst if leg != 'lys' else hilsner.splitlines() | map('trim') | reject('equalto', '') | list | random }}"
+          besked: >-
+            {% set tekst = replik | string | trim %}
+            {% if navn and leg == 'bog' %}
+              {% set tekst = tekst | replace('Fnuller', navn) %}
+            {% elif navn and leg in ['lys','mad','lydproeve'] %}
+              {% set tekst = tekst | replace('fra nissen.', 'fra ' ~ navn ~ '.') %}
+            {% elif navn and leg == 'fest' %}
+              {% set tekst = tekst | replace('det er jeres nisse!', 'det er ' ~ navn ~ '!') %}
+            {% elif navn %}
+              {% set tekst = 'Hej, det er ' ~ navn ~ '! ' ~ tekst %}
+            {% endif %}
+            {{ tekst | replace('{navn}', navn or 'nissen') }}
       - alias: Indstil lydstyrken og vent på højttalerens svar
         if: "{{ juster }}"
         then:
@@ -950,6 +991,9 @@ actions:
             continue_on_timeout: true
           - if: "{{ wait.completed }}"
             then:
+              - if: "{{ leg != 'lys' }}"
+                then:
+                  - *gem_besoeg
               - alias: Lad lampen danse som en pingvin
                 if:
                   - "{{ leg == 'dans' and is_state(legelys, 'on') }}"
@@ -1061,7 +1105,7 @@ actions:
                                         target:
                                           entity_id: "{{ bogmaerke }}"
                                         data:
-                                          value: "{{ gemt ~ '~' ~ sangnr }}"
+                                          value: "{{ gemt ~ '~' ~ sangnr ~ historik }}"
                                   - if: "{{ not wait.completed }}"
                                     then:
                                       - action: persistent_notification.create
@@ -1193,7 +1237,10 @@ actions:
                         target:
                           entity_id: "{{ bogmaerke }}"
                         data:
-                          value: "{{ dag ~ '|' ~ nummer ~ ('~' ~ sidstesang if sidstesang in [1,2,3] else '') }}"
+                          value: >-
+                            {% set besog = states(bogmaerke).split('#')[1:] if kan_huske else [] %}
+                            {{ dag ~ '|' ~ nummer ~ ('~' ~ sidstesang if sidstesang in [1,2,3] else '')
+                               ~ ('#' ~ (besog[:antal_pladser] | join('#')) if besog and antal_pladser else '') }}
 
                   - alias: Vent på den voksnes signal efter trylleremsen
                     if: "{{ leg == 'magi' }}"

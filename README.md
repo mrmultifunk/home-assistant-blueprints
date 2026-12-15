@@ -268,10 +268,10 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.11.0
+### Kom i gang · v1.12.0
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
-2. Vælg lamperne og gem. **Kør handlinger** starter et besøg med det samme.
+2. Vælg lamperne, skriv eventuelt **Nissens navn** og gem. **Kør handlinger** starter et besøg med det samme.
 3. Nissen kommer som standard cirka to gange pr. aften 1.–24. december kl. 16–20. Ønsker du kun manuel start, så sæt chancen til 0 % under **Tidspunkter og hyppighed** og lad morgenrutinen stå tom.
 
 | Jeg vil gerne … | Åbn | Vælg |
@@ -281,6 +281,8 @@ the blueprint alone does not migrate already saved input values.
 | Lade nissen vælge en leg | Højttaler og leg | Overrask mig |
 | Starte når vi står op | Morgenrutine | En udløser og en leg. Husk at tillade tale om morgenen, hvis legen kræver det |
 | Holde lyset tændt | Lysløjer | Vælg kun Tæl nissens hop og en tændt dæmpbar lampe |
+
+**Nissens navn** bruges i de indbyggede hilsner, lydprøven, legene, invitationen til Nissefest og i historien i stedet for Fnuller. I egne tekster kan du skrive `Hej fra {navn}!` for at indsætte navnet. I YAML hedder feltet `nissenavn`. Et tomt felt bevarer de oprindelige replikker.
 
 **Tale er slået fra som standard.** Prøv lyden selv først. Som standard bruger nissen højst 15 % og skruer kun ned. Slå **Fast lydstyrke ved tale og musik** til under **Flere indstillinger**, hvis et lavt musikniveau gør stemmen svær at høre. En Cast-højttaler kan også afspille en forbindelseslyd.
 
@@ -325,6 +327,14 @@ De valgte lamper fordeles tilfældigt på op til fire hold. Farvepærer skifter 
 
 ### Nissens dashboard
 
+#### Automatiske besøg
+
+[Hent historikkortet](Dashboard/nissens_besoeg.yaml) til **Tilføj kort → Manuelt**. Vælg en teksthjælper som **Dagens nissehistorie → Bogmærke** i automationen, og ret `input_text.nissebog` i kortet til den samme hjælper. Brug minimum 0 og maksimum 100 tegn. Har du allerede et bogmærke, kan du fortsætte med det.
+
+Kortet viser de seneste fem automatiske besøg med lokal dato, tid og aktivitet, nyeste først. Morgenrutinen er markeret med *Morgen*. Flere lysløjer i samme besøg giver én linje. En lysløje registreres efter første gennemførte lampesekvens, og en morgenleg med tale registreres, når højttaleren melder afspilning. Tidspunktet er besøgets start. Manuelle starter, lydprøver og afviste kalenderforsøg tæller ikke. Listen starter med første automatiske besøg efter opdateringen.
+
+#### Manuel betjening
+
 [Kopiér kortet med syv knapper](Dashboard/nissens_dashboard.yaml) · [Åbn som rå YAML](https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/main/Dashboard/nissens_dashboard.yaml)
 
 Kortet bruger Home Assistants indbyggede knapper og kræver ingen hjælpere.
@@ -366,7 +376,7 @@ Opret en tom teksthjælper under **Indstillinger → Enheder og tjenester → Hj
 
 Hvis du har valgt et kalenderfilter, gælder det altid for historien, også ved manuel start. Lad sidste afsnit stå for at høre det igen, eller tøm hjælperen for at begynde forfra. Du kan erstatte historien med din egen, ét kort afsnit pr. linje.
 
-Julemix tilføjer `~1`, `~2` eller `~3` til bogmærket for at huske den seneste melodi. Brug en teksthjælper med minimumslængde 0. Tømmer du hjælperen, starter både historien og melodierne forfra.
+Julemix tilføjer `~1`, `~2` eller `~3` til bogmærket. Hvert automatisk besøg gemmes efter et `#`. Med minimum 0 og maksimum på mindst 80 tegn er der plads til fem besøg, også når du bruger historien og Julemix. Kortere hjælpere gemmer kun de besøg, der er plads til. Tømmer du hjælperen, slettes besøgene, og historien og melodierne starter forfra.
 
 </details>
 

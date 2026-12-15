@@ -1,0 +1,19 @@
+type: markdown
+text_only: false
+content: |-
+  **Automatiske besøg**
+
+  {% set bog = 'input_text.nissebog' %}
+  {% set poster = states(bog).split('#')[1:] | select('match','^[0-9]{10}[am][bsgjhlfndtk]$') | list %}
+  {% set lege = {'b':'Nisseblink', 's':'Små fodspor', 'g':'Nissen gaber', 'j':'Julemagi', 'h':'Tæl nissens hop', 'l':'Flere lysløjer', 'f':'Farvejagt', 'n':'Nissen nyser', 'd':'Nissedans', 't':'Morgenmad', 'k':'Nissehistorie'} %}
+  {% if states[bog] is none or is_state(bog, 'unavailable') %}
+  Tjek bogmærket `input_text.nissebog`.
+  {% elif state_attr(bog,'min') | int(0) > 0 or state_attr(bog,'max') | int(0) < 28 %}
+  Sæt bogmærkets minimum til 0 og maksimum til 100 tegn.
+  {% elif not poster %}
+  Ingen automatiske besøg endnu.
+  {% else %}
+  {% for p in poster[:5] -%}
+  **{{ p[:10] | int | timestamp_custom('%d/%m · %H:%M') }}** {{ 'Morgen · ' if p[10] == 'm' else '' }}{{ lege[p[11]] }}{% if not loop.last %}<br>{% endif %}
+  {% endfor %}
+  {% endif %}
