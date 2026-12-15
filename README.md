@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.8.0
+### Kom i gang · v1.8.1
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne og gem. **Kør handlinger** starter et besøg med det samme.
@@ -300,6 +300,10 @@ Hvis en lampe hænger i manuel styring fra en tidligere version, så sluk og tæ
 4. Vælg den normale leg igen og gem. Har du valgt en separat rullemenu, kan du tilføje og vælge **Lydprøve** i den i stedet.
 
 Prøven bruger samme sætning, stemme og indstilling for lydstyrke ved hver afspilning. Den ændrer hverken lys eller historiens bogmærke. Vælg 5–50 % efter behov. Hvis du tidligere skrev en værdi over 30 % direkte i YAML, skal du kontrollere den før næste besøg. Den gamle grænse på 30 % er hævet til 50 %.
+
+**Nest Mini og andre Cast-højttalere i standby** kan stå som `off` uden at vise lydstyrken. Når nissen skal tale, forsøger den at vække en Cast-højttaler i denne tilstand og venter op til 10 sekunder på lydstyrken. Der kan komme en forbindelseslyd, før nissen indstiller lydstyrken. En optaget eller lydløs højttaler og en højttaler på 0 % får fortsat fred.
+
+Hvis lydprøven når frem til højttalerkontrollen og bliver blokeret, kan du se hvorfor i **Notifikationer** i Home Assistant. Prøv igen, når højttaleren er ledig og har lyd på. Den næste lydprøve fjerner den gamle besked.
 
 ### Nissens dashboard
 
