@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.15.2
+### Kom i gang · v1.15.3
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne, skriv eventuelt **Nissens navn** og gem. **Kør handlinger** starter et besøg med det samme.
@@ -345,13 +345,17 @@ Prøven bruger samme sætning, stemme og indstilling for lydstyrke ved hver afsp
 
 Hvis lydprøven når frem til højttalerkontrollen og bliver blokeret, kan du se hvorfor i **Notifikationer** i Home Assistant. Prøv igen, når højttaleren er ledig og har lyd på. Den næste lydprøve fjerner den gamle besked.
 
+### Genbrug af tale
+
+Nissen beder Home Assistant om at gemme tale lokalt med `cache: true`. Det er også Home Assistants normale standard. Når samme replik med samme taletjeneste, sprog og stemme allerede er gemt, afspiller Home Assistant den igen uden at bede taletjenesten om ny lyd. Nye replikker, en ændret stemme eller en tømt cache kan kræve ny tale. Der bliver kun dannet tale, når en replik skal bruges.
+
 ### Fjollelyde
 
 Tryk på **Fjollelyde** for et tilfældigt klip. Hold knappen inde for altid at få “Vær stille, vær stille, min røv skal spille!” efterfulgt af en [kæmpeprut](Audio/Fjollelyde/Kaempeprut.mp3). De øvrige klip er [numsetrompeten](Audio/Fjollelyde/Numsetrompet.mp3), [hoppehuen](Audio/Fjollelyde/Hoppehue.mp3) og [kælketuren](Audio/Fjollelyde/Kaelk.mp3).
 
-Som standard henter højttaleren ét færdigt klip fra GitHub med dansk, syntetisk nissestemme (eSpeak NG) og lydeffekt. Det bruger ingen talekvote. Vælg en højttaler og tillad manuel tale. Lydstyrken følger dine normale indstillinger. Knappen ændrer ingen lamper og kræver ingen ekstra hjælpere.
+Som standard bruger nissen din valgte stemme til de fire replikker. Lydeffekten følger efter talen. Hvis taletjenesten mangler, er utilgængelig eller højttaleren ikke bekræfter talen inden for 15 sekunder, prøver nissen et færdigt klip med en fast dansk, syntetisk nissestemme (eSpeak NG) og lydeffekt. Højttaleren skal kunne hente MP3-filer fra GitHub.
 
-Vil du bruge din valgte stemme, så slå **Flere indstillinger → Brug den valgte taletjeneste til Fjollelyde** til. Så læser taletjenesten replikken op, før effekten afspilles. Hvis højttaleren ikke bekræfter talen inden for 15 sekunder, forsøger nissen at spille det samlede klip, når højttaleren er ledig og lydstyrken er bekræftet.
+**Flere indstillinger → Brug den valgte taletjeneste til Fjollelyde** er slået til som standard fra v1.15.3. Har du gemt indstillingen som slået fra, beholder du de færdige klip uden forbrug af talekvote. Begge muligheder kræver en højttaler og tilladelse til manuel tale. Knapper, lydstyrke og kalenderbetingelser er uændrede.
 
 ### Nissefest
 

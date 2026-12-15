@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.15.2"
+  name: "🎅 Nisseløjer med lyset · v1.15.3"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -423,10 +423,10 @@ blueprint:
         fjol_tts:
           name: Brug den valgte taletjeneste til Fjollelyde
           description: |
-            Lad den være slået fra for at spille dansk nissestemme og lydeffekt i én MP3 uden at bruge talekvote.
-            Slå til for at bruge nissens valgte stemme først. Hvis højttaleren ikke bekræfter
-            talen inden for 15 sekunder, prøver nissen det samlede klip.
-          default: false
+            Brug den valgte stemme og genbrug gemte replikker fra Home Assistant.
+            Hvis talen udebliver, prøver nissen det samlede klip med dansk tale og lydeffekt.
+            Slå fra for altid at bruge de færdige klip uden at bruge talekvote.
+          default: true
           selector:
             boolean: {}
         festmusik:
@@ -782,7 +782,7 @@ actions:
         {% else %}{{ '' }}{% endif %}
       # Vælg én fil og brug samme filnavn til at slå replikken op.
       fjol: "{{ leg in ['fjol','prut'] }}"
-      samlet_klip: "{{ fjol and (not fjol_tts or not stemme) }}"
+      samlet_klip: "{{ fjol and (not fjol_tts or not stemme or is_state(stemme, 'unavailable')) }}"
       fjol_fil: >-
         {% if leg == 'prut' %}Kaempeprut.mp3
         {% elif leg == 'fjol' %}{{ ['Kaempeprut.mp3','Numsetrompet.mp3','Hoppehue.mp3','Kaelk.mp3'] | random }}
@@ -1426,7 +1426,7 @@ actions:
                 target:
                   entity_id: "{{ stemme }}"
                 data: >-
-                  {% set tale = dict(media_player_entity_id=hoejttaler, message=besked) %}
+                  {% set tale = dict(media_player_entity_id=hoejttaler, message=besked, cache=true) %}
                   {% set kode = sprog | trim %}
                   {% if stemmevalg and stemmevalg != 'standard' and
                         (stemme == 'tts.google_ai_tts' or stemme in integration_entities('google_generative_ai_conversation')) %}
