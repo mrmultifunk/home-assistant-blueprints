@@ -112,3 +112,18 @@ cards:
               nissekort: nys
         hold_action:
           action: none
+  - type: button
+    name: Nissefest
+    icon: mdi:party-popper
+    icon_height: 36px
+    tap_action:
+      action: perform-action
+      perform_action: automation.trigger
+      target:
+        entity_id: *nisse
+      data:
+        skip_condition: false
+        variables:
+          nissekort: fest
+    hold_action:
+      action: none
