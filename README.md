@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.10.0
+### Kom i gang · v1.11.0
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne og gem. **Kør handlinger** starter et besøg med det samme.
@@ -282,7 +282,7 @@ the blueprint alone does not migrate already saved input values.
 | Starte når vi står op | Morgenrutine | En udløser og en leg. Husk at tillade tale om morgenen, hvis legen kræver det |
 | Holde lyset tændt | Lysløjer | Vælg kun Tæl nissens hop og en tændt dæmpbar lampe |
 
-**Tale er slået fra som standard.** Prøv lyden selv først. Som standard bruger nissen højst 15 % og skruer kun ned. Slå **Fast lydstyrke ved tale** til under **Flere indstillinger**, hvis et lavt musikniveau gør stemmen svær at høre. En Cast-højttaler kan også afspille en forbindelseslyd.
+**Tale er slået fra som standard.** Prøv lyden selv først. Som standard bruger nissen højst 15 % og skruer kun ned. Slå **Fast lydstyrke ved tale og musik** til under **Flere indstillinger**, hvis et lavt musikniveau gør stemmen svær at høre. En Cast-højttaler kan også afspille en forbindelseslyd.
 
 ### Adaptive Lighting
 
@@ -295,11 +295,11 @@ Hvis en lampe hænger i manuel styring fra en tidligere version, så sluk og tæ
 ### Prøv stemmen uden at tænde lys
 
 1. Tillad manuel tale under **Højttaler og leg**. Vælg **Lydprøve – kun tale** som handling for startknappen og **Kør handlinger**.
-2. Slå **Fast lydstyrke ved tale** til under **Flere indstillinger**. Hvis 20 % er for lavt, så prøv 25–30 %. Uden fast lydstyrke kan nissen kun skrue ned.
+2. Slå **Fast lydstyrke ved tale og musik** til under **Flere indstillinger**. Hvis 20 % er for lavt, så prøv 25–30 %. Uden fast lydstyrke kan nissen kun skrue ned.
 3. Gem og brug startknappen, mens højttaleren er ledig. Lyt fra de pladser, hvor børnene sidder. Øg med 5 procentpoint ad gangen, indtil ordene er tydelige. Prøv først uden børnene.
 4. Vælg den normale leg igen og gem. Har du valgt en separat rullemenu, kan du tilføje og vælge **Lydprøve** i den i stedet.
 
-Prøven bruger samme sætning, stemme og indstilling for lydstyrke ved hver afspilning. Den ændrer hverken lys eller historiens bogmærke. Vælg 5–50 % efter behov. Hvis du tidligere skrev en værdi over 30 % direkte i YAML, skal du kontrollere den før næste besøg. Den gamle grænse på 30 % er hævet til 50 %.
+Prøven bruger samme sætning, stemme og indstilling for lydstyrke ved hver afspilning. Den ændrer hverken lys eller historiens bogmærke. Under **Flere indstillinger → Lydstyrke til tale og musik** kan du vælge 1–100 % i trin på ét procentpoint. Standardværdien er 15 %. Hvis du tidligere skrev en værdi over 50 % direkte i YAML, så tjek den før næste afspilning. Den gamle grænse på 50 % gælder ikke længere.
 
 **Nest Mini og andre Cast-højttalere i standby** kan stå som `off` uden at vise lydstyrken. Når nissen skal tale, forsøger den at vække en Cast-højttaler i denne tilstand og venter op til 10 sekunder på lydstyrken. Der kan komme en forbindelseslyd, før nissen indstiller lydstyrken. En optaget eller lydløs højttaler og en højttaler på 0 % får fortsat fred.
 
@@ -309,11 +309,17 @@ Hvis lydprøven når frem til højttalerkontrollen og bliver blokeret, kan du se
 
 Tryk på **Nissefest** på det opdaterede dashboard, eller vælg legen som handling for din startknap under **Højttaler og leg**. Tillad manuel tale og vælg højttaler og stemme. Festen starter kun manuelt. Den indgår hverken i **Overrask mig**, de tilfældige besøg eller morgenrutinen.
 
-Nissen inviterer til dans og venter, til højttaleren er færdig med at tale. Derefter spiller den [Nissevrik](https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/7736bf537995838db28960793e3ad0cc9d69e2bc/Audio/Nissevrik.mp3), en original julemelodi med klokkespil, strygere og bjælder. Musikken varer 20 sekunder ved 96 slag i minuttet. Lyset starter, når højttaleren melder afspilning, og skifter hold hvert andet slag. Forsinkelser i højttaler og lamper kan påvirke timingen.
+Nissen inviterer til dans og venter, til højttaleren er færdig med at tale. Med **Julemix** spiller den én instrumental julemelodi pr. fest. De tre klip varer hver 20 sekunder ved 96 slag i minuttet.
 
-**Musik til Nissefest** er slået til fra start. Højttaleren henter MP3-filen direkte fra GitHub. Under **Flere indstillinger → Musik til Nissefest** kan du slette adressen for at slå musikken fra. Du kan også lægge [Nissevrik.mp3](Audio/Nissevrik.mp3) i roden af Home Assistants lokale mediemappe og skrive `media-source://media_source/local/Nissevrik.mp3` i feltet. Bruger du din egen MP3, så vælg et klip på 20 sekunder.
+1. [Jingle Bells](Audio/Jingle-Bells.mp3) med celesta og bjælder
+2. [Søren Banjomus](Audio/Soeren-Banjomus.mp3) med banjo og klarinet over melodien *Skidamarink*
+3. [Deck the Halls](Audio/Deck-the-Halls.mp3) med fløjte, marimba og strygere
 
-Højttaleren bruger samme lydstyrke til musik og tale. Hvis den ikke bekræfter musikken inden for seks sekunder, danser lyset alligevel, og Home Assistant viser en notifikation. Uden bekræftet afspilning af selve invitationen starter festen ikke.
+Har du allerede valgt et **Bogmærke** under **Dagens nissehistorie**, bruger Julemix det til at huske rækkefølgen. Efter tredje melodi starter rækken forfra. Nissen husker kun melodien, når højttaleren melder, at musikken er startet. Historien bliver på samme afsnit. Uden bogmærke vælger nissen tilfældigt, så en melodi kan gentages.
+
+Under **Flere indstillinger → Musik til Nissefest** kan du beholde Julemix, vælge en fast melodi (også [Nissevrik](Audio/Nissevrik.mp3)) eller vælge **Ingen musik**. Ved opdatering giver den gamle standardadresse til Nissevrik også Julemix. Højttaleren henter de indbyggede klip direkte fra GitHub. Du kan også angive din egen MP3-adresse, fx `media-source://media_source/local/Nissevrik.mp3` for en fil i roden af Home Assistants lokale mediemappe. Vælg et klip på 20 sekunder.
+
+Højttaleren bruger samme lydstyrke til musik og tale. Lyset starter, når højttaleren melder afspilning, og skifter hold hvert andet slag. Hvis højttaleren ikke bekræfter musikken inden for seks sekunder, danser lyset alligevel, og Home Assistant viser en notifikation. Uden bekræftet afspilning af selve invitationen starter festen ikke.
 
 De valgte lamper fordeles tilfældigt på op til fire hold. Farvepærer skifter mellem fem farver, dæmpbare lamper pulserer mellem 20 og 65 %, og rene tænd/sluk-lamper blinker på skift. Festen varer cirka 20 sekunder plus den tid, lamperne bruger på at svare. Både tændte og slukkede lamper deltager, medmindre du har valgt **Dril kun med tændte lamper**. Nissen respekterer også indstillingen for Adaptive Lighting. Lad festen køre færdig, så nissen kan gendanne lyset.
 
@@ -360,6 +366,8 @@ Opret en tom teksthjælper under **Indstillinger → Enheder og tjenester → Hj
 
 Hvis du har valgt et kalenderfilter, gælder det altid for historien, også ved manuel start. Lad sidste afsnit stå for at høre det igen, eller tøm hjælperen for at begynde forfra. Du kan erstatte historien med din egen, ét kort afsnit pr. linje.
 
+Julemix tilføjer `~1`, `~2` eller `~3` til bogmærket for at huske den seneste melodi. Brug en teksthjælper med minimumslængde 0. Tømmer du hjælperen, starter både historien og melodierne forfra.
+
 </details>
 
 <details>
@@ -386,10 +394,10 @@ af overgange giver bløde skift. Lad børnene trykke på knappen og tælle med.
 
 **Tale**
 
-Under **Flere indstillinger** vælger du **Talelydstyrke** og **Fast lydstyrke ved tale**.
+Under **Flere indstillinger** vælger du **Lydstyrke til tale og musik** og **Fast lydstyrke ved tale og musik**.
 Lad først en voksen afprøve niveauet i rummet. Brug fx 20 % som udgangspunkt, og justér efter behov.
 
-| Talelydstyrke sat til 20 % | Højttaler før tale | Under tale | Efter tale |
+| Lydstyrke sat til 20 % | Højttaler før tale | Under tale | Efter tale |
 | --- | --- | --- | --- |
 | Fast lydstyrke slået fra | 5 % | 5 % | 5 % |
 | Fast lydstyrke slået til | 5 % | 20 % | 5 % |

@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.10.0"
+  name: "🎅 Nisseløjer med lyset · v1.11.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -10,7 +10,7 @@ blueprint:
     Vil du begrænse besøgene til en bestemt aftale? Åbn **Kalender**.
     Vil du lege med lyd? Åbn **Højttaler og leg**. Tale er slået fra som standard.
 
-    **Nissefest** er kun til manuel start. Nissen inviterer først til dans. Derefter spiller Nissevrik, mens lyset danser i cirka 20 sekunder.
+    **Nissefest** er kun til manuel start. Nissen inviterer først til dans. Derefter spiller en julemelodi, mens lyset danser i cirka 20 sekunder.
 
     [Hent syv knapper til dashboardet](https://github.com/mrmultifunk/home-assistant-blueprints#nissens-dashboard)
   input:
@@ -264,7 +264,7 @@ blueprint:
       input:
         bogmaerke:
           name: Bogmærke
-          description: Opret en tom teksthjælper med mindst 16 tegn under Indstillinger → Enheder og tjenester → Hjælpere. Vælg den her. Tøm den for at starte forfra.
+          description: Opret en tom teksthjælper med mindst 16 tegn under Indstillinger → Enheder og tjenester → Hjælpere. Julemix husker også sin plads her. Tøm hjælperen for at nulstille både historien og musikken.
           default: ""
           selector:
             entity:
@@ -337,34 +337,48 @@ blueprint:
         festmusik:
           name: Musik til Nissefest
           description: |
-            Nissevrik er en julemelodi på 20 sekunder. Højttaleren henter den fra GitHub.
-            Lad feltet stå tomt for en fest uden musik. Du kan også angive en lokal MP3,
-            fx media-source://media_source/local/Nissevrik.mp3.
-          default: "https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/7736bf537995838db28960793e3ad0cc9d69e2bc/Audio/Nissevrik.mp3"
+            Julemix skifter mellem Jingle Bells, Søren Banjomus og Deck the Halls.
+            Med et bogmærke husker nissen rækkefølgen. Uden bogmærke vælger den tilfældigt.
+            Vælg også gerne en fast melodi eller indsæt din egen MP3-adresse (ca. 20 sekunder).
+          default: julemix
           selector:
-            text: {}
+            select:
+              mode: dropdown
+              custom_value: true
+              options:
+                - label: Julemix – tre melodier på skift
+                  value: julemix
+                - label: Jingle Bells
+                  value: jingle
+                - label: Søren Banjomus
+                  value: banjo
+                - label: Deck the Halls
+                  value: deck
+                - label: Nissevrik
+                  value: nissevrik
+                - label: Ingen musik
+                  value: ingen
         fast_lydstyrke:
-          name: Fast lydstyrke ved tale
+          name: Fast lydstyrke ved tale og musik
           description: |
             Slå til for at skrue både op og ned til det valgte niveau, før nissen taler.
             Slå fra for kun at bruge niveauet som et loft. Højttaleren skal være ledig
-            og have lyd på. Nissen forsøger at gendanne niveauet efter talen.
+            og have lyd på. Nissen forsøger at gendanne niveauet efter afspilningen.
             En Cast-højttaler i standby kan blive vækket og give en forbindelseslyd.
             Se Home Assistants notifikationer, hvis lydprøven bliver blokeret.
           default: false
           selector:
             boolean: {}
         lydloft:
-          name: Talelydstyrke
+          name: Lydstyrke til tale og musik
           description: |
-            Slå Fast lydstyrke ved tale til, hvis nissen skal kunne skrue op.
-            Afprøv lyden fra jeres siddepladser uden børnene, og øg med 5
-            procentpoint ad gangen. Lydprøven findes under Højttaler og leg.
+            Vælg 1–100 %. Ved fast lydstyrke indstilles det valgte niveau, ellers er det et loft.
+            Prøv først med lav lydstyrke uden børnene. Brug Lydprøve til at finde et passende niveau.
           default: 15
           selector:
             number:
-              min: 5
-              max: 50
+              min: 1
+              max: 100
               step: 1
               unit_of_measurement: "%"
               mode: slider
@@ -410,7 +424,7 @@ variables:
   sprog: !input sprog
   lydloft: !input lydloft
   fast_lydstyrke: !input fast_lydstyrke
-  festmusik: !input festmusik
+  musikvalg: !input festmusik
   hilsner: !input hilsner
   knapstart: >-
     {{ trigger is not defined or trigger.id | default(none) in [none, 'nisse_knap'] }}
@@ -607,7 +621,25 @@ actions:
         {% else %}{{ knapper | first | default('') }}{% endif %}
       dag: "{{ now().date().isoformat() }}"
       afsnit: "{{ kapitler.splitlines() | map('trim') | reject('equalto','') | list if leg == 'bog' else [] }}"
-      gemt: "{{ states(bogmaerke) if leg == 'bog' and bogmaerke else '' }}"
+      # Bogmærke: dato|afsnit, evt. fulgt af ~1, ~2 eller ~3 for seneste melodi.
+      maerke: "{{ states(bogmaerke) if leg in ['fest','bog'] and bogmaerke else '' }}"
+      gemt: "{{ maerke.split('~')[0] if maerke != 'unknown' else '' }}"
+      sidstesang: "{{ maerke.split('~')[-1] | int(0) if '~' in maerke else 0 }}"
+      kan_huske: >-
+        {{ bogmaerke != '' and state_attr(bogmaerke, 'max') | int(0) >= 16
+           and state_attr(bogmaerke, 'min') | int(0) == 0
+           and (maerke == 'unknown' or maerke is match('^([0-9]{4}-[0-9]{2}-[0-9]{2}[|][0-9]{1,2})?(~[123])?$')) }}
+      julemix: >-
+        {{ leg == 'fest' and musikvalg | trim in ['julemix', 'https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/7736bf537995838db28960793e3ad0cc9d69e2bc/Audio/Nissevrik.mp3'] }}
+      sangnr: >-
+        {{ (sidstesang % 3 + 1 if kan_huske else [1,2,3] | random) if julemix else 0 }}
+      festmusik: >-
+        {% set filer = {'jingle':'Jingle-Bells.mp3', 'banjo':'Soeren-Banjomus.mp3',
+                        'deck':'Deck-the-Halls.mp3', 'nissevrik':'Nissevrik.mp3'} %}
+        {% set valg = ['jingle','banjo','deck'][sangnr-1] if julemix else musikvalg | trim %}
+        {% if leg != 'fest' or valg in ['', 'ingen'] %}{{ '' }}
+        {% elif valg in filer %}{{ 'https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/4532e49cd1347564559691499617651df359b25f/Audio/' ~ filer[valg] }}
+        {% else %}{{ valg }}{% endif %}
       nummer: >-
         {% set nr = gemt.split('|')[-1] | int(0) %}
         {% set allerede = gemt.split('|')[0] == dag %}
@@ -881,7 +913,7 @@ actions:
       - variables:
           lampe: "{{ legelys }}"
           oprindelig: "{{ state_attr(hoejttaler, 'volume_level') | float(0) }}"
-          loft: "{{ [0.50, [0.05, lydloft | float(15) / 100] | max] | min }}"
+          loft: "{{ [1.0, [0.01, lydloft | float(15) / 100] | max] | min }}"
           juster: "{{ oprindelig > loft or (fast_lydstyrke and oprindelig < loft - 0.001) }}"
           besked: "{{ legetekst if leg != 'lys' else hilsner.splitlines() | map('trim') | reject('equalto', '') | list | random }}"
       - alias: Indstil lydstyrken og vent på højttalerens svar
@@ -1001,7 +1033,7 @@ actions:
                             data:
                               scene_id: "{{ legescene }}"
                               snapshot_entities: "{{ fest.alle }}"
-                          - alias: Spil Nissevrik når nissen er færdig med at tale
+                          - alias: Spil den valgte julemelodi efter invitationen
                             if: "{{ festmusik | trim | length > 0 }}"
                             then:
                               - *vaek_cast
@@ -1021,6 +1053,15 @@ actions:
                                   - wait_template: "{{ is_state(hoejttaler, 'playing') }}"
                                     timeout: "00:00:06"
                                     continue_on_timeout: true
+                                  - alias: Husk kun en melodi, der er startet, og bevar historiens afsnit
+                                    if: "{{ wait.completed and julemix and kan_huske and states(bogmaerke) == maerke }}"
+                                    then:
+                                      - action: input_text.set_value
+                                        continue_on_error: true
+                                        target:
+                                          entity_id: "{{ bogmaerke }}"
+                                        data:
+                                          value: "{{ gemt ~ '~' ~ sangnr }}"
                                   - if: "{{ not wait.completed }}"
                                     then:
                                       - action: persistent_notification.create
@@ -1152,7 +1193,7 @@ actions:
                         target:
                           entity_id: "{{ bogmaerke }}"
                         data:
-                          value: "{{ dag ~ '|' ~ nummer }}"
+                          value: "{{ dag ~ '|' ~ nummer ~ ('~' ~ sidstesang if sidstesang in [1,2,3] else '') }}"
 
                   - alias: Vent på den voksnes signal efter trylleremsen
                     if: "{{ leg == 'magi' }}"
