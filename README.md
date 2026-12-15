@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.14.0
+### Kom i gang · v1.14.1
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne, skriv eventuelt **Nissens navn** og gem. **Kør handlinger** starter et besøg med det samme.
@@ -314,7 +314,11 @@ Tænd strippen for at bruge alle legene. Nisseblink, Små fodspor og Nissefest k
 
 **Flere indstillinger → Genoptag Adaptive Lighting** er slået til som standard. Nissen finder selv aktive profiler. Du behøver ingen ekstra hjælpere. Vælg helst lamperne enkeltvis.
 
-Nissen springer lamper over, hvis Adaptive Lighting allerede har markeret dem som manuelt styret. Når en løje er slut, gendanner nissen lyset og ophæver kun en ny manuel markering for de berørte, tændte lamper. Slukkede profiler forbliver slukkede.
+Nissen springer lamper over, hvis Adaptive Lighting allerede har markeret dem som manuelt styret. Slukkede profiler forbliver slukkede.
+
+Ved **Lysløjer** gemmer nissen hver berørt lampe én gang inden første ændring og gendanner den efter hver løje. Til sidst tjekker den tænd/sluk, lysstyrke, farve og effekt, når lampen oplyser dem. Hvis en lampe mangler at vende tilbage, prøver nissen igen op til to gange. Derefter frigiver nissen nye manuelle markeringer for de berørte lamper, så Adaptive Lighting kan følge sit normale program.
+
+Kan Home Assistant stadig ikke bekræfte en lampe, viser **Notifikationer → Nisseløjer · Tjek lyset** tidspunkt og entitets-id. Beskeden forsvinder efter næste vellykkede runde. Lad løjerne køre færdig, da et manuelt stop eller en genstart kan afbryde gendannelsen.
 
 Hvis en lampe hænger i manuel styring fra en tidligere version, så sluk og tænd den én gang i Home Assistant. Under **Udviklerværktøjer → Tilstande** kan du se, om lampen stadig står i `manual_control` på profilens hovedkontakt.
 
@@ -377,7 +381,7 @@ Kortet bruger Home Assistants indbyggede knapper og kræver ingen hjælpere.
 
 **Hvis der ikke sker noget**, så tjek først, om tidspunktet for seneste start ændrer sig. Hvis det står stille, så tjek id, ekstra betingelser og om en leg allerede er i gang. Hvis det ændrer sig, så åbn automationens seneste sporing. Kalenderen, lampens egenskaber og højttalerens tilstand kan stoppe legen efter start. En start er ingen garanti for, at hele legen blev gennemført.
 
-**Lysløjer** virker uden tale. **Overrask mig**, **Nissens morgenmad**, **Farvejagten**, **Nissedans**, **Nissen nyser** og **Nissefest** kræver, at manuel tale er tilladt. Knapperne følger kalenderen og ekstra betingelser og virker kun, når automationen er slået til. De vælger legen direkte uden at ændre din morgenrutine.
+**Lysløjer** på dashboardet er altid lydløs. Både ikonet og selve knappen starter kun lyset, også når tale er tilladt. Din almindelige startknap og automatiske besøg følger fortsat dit talevalg. **Overrask mig**, **Nissens morgenmad**, **Farvejagten**, **Nissedans**, **Nissen nyser** og **Nissefest** kræver, at manuel tale er tilladt. Knapperne følger kalenderen og ekstra betingelser og virker kun, når automationen er slået til. De vælger legen direkte uden at ændre din morgenrutine.
 
 <details>
 <summary>Alle ni lege, bogmærket og trylleordet</summary>

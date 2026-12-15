@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.14.0"
+  name: "🎅 Nisseløjer med lyset · v1.14.1"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -814,6 +814,23 @@ actions:
         sequence:
           - stop: Vælg en højttaler og en taletjeneste, og tillad tale ved denne start.
 
+  # Bevar første snapshot pr. lampe til hele runden er afsluttet. En scene oprettes
+  # først, når lampen faktisk bruges. Ubrugte og manuelt styrede lys er ikke med i oprydningen.
+  - alias: Forbered kontrol af lysløjer
+    variables:
+      runde_id: "{{ 'nisse_' ~ ((as_timestamp(now()) * 1000000) | int) ~ '_' }}"
+      retur: >-
+        {% set ns = namespace(poster=[]) %}
+        {% for lys in mulige.alle if leg == 'lys' %}
+          {% set cm = state_attr(lys, 'color_mode') %}
+          {% set felt = {'color_temp':'color_temp_kelvin','rgb':'rgb_color','rgbw':'rgbw_color',
+                         'rgbww':'rgbww_color','hs':'hs_color','xy':'xy_color'}.get(cm, '') %}
+          {% set ns.poster = ns.poster + [dict(id=lys, scene='scene.' ~ runde_id ~ loop.index,
+             status=states(lys), styrke=state_attr(lys,'brightness'), effekt=state_attr(lys,'effect'),
+             felt=felt, farve=state_attr(lys,felt) if felt else none)] %}
+        {% endfor %}
+        {{ ns.poster }}
+
   - alias: Kør løjerne efter hinanden
     repeat:
       for_each: "{{ program }}"
@@ -833,6 +850,11 @@ actions:
               {% for profil in profiler if is_state(profil, 'on') %}
                 {% set ns.laast = ns.laast + (state_attr(profil, 'manual_control') or []) %}
               {% endfor %}
+              {% set egne = namespace(lys=[]) %}
+              {% for p in retur if states[p.scene] is not none %}
+                {% set egne.lys = egne.lys + [p.id] + (expand(p.id) | map(attribute='entity_id') | list) %}
+              {% endfor %}
+              {% set ns.laast = ns.laast | reject('in',egne.lys) | list %}
               {% for lys in wled_valgte %}
                 {% if lys in ns.laast or expand(lys) | map(attribute='entity_id') | select('in',ns.laast) | list %}
                   {% continue %}
@@ -867,7 +889,6 @@ actions:
               {% else %}
                 {{ [(andre or mulige_lys) | random] }}
               {% endif %}
-            scene_navn: "{{ 'nisse_' ~ this.entity_id.split('.')[1] }}"
 
         - alias: Dril med én lampe ad gangen
           repeat:
@@ -887,16 +908,23 @@ actions:
                           {% set ns.fri = false %}
                         {% endif %}
                       {% endfor %}
-                      {{ ns.fri }}
+                      {% set egen = retur | selectattr('id','eq',lampe) | map(attribute='scene') | first | default('') %}
+                      {{ ns.fri or (egen != '' and states[egen] is not none) }}
                 then:
                   - variables:
                       striber: "{{ wled_id if loeje != 'spor' else ([lampe] if lampe in wled_id else []) }}"
                       vaek: "{{ striber | select('in', wled_slukket) | list }}"
-                  - alias: Gem lampens tilstand lige inden løjen
-                    action: scene.create
-                    data:
-                      scene_id: "{{ scene_navn }}"
-                      snapshot_entities: "{{ ([lampe] + striber) | unique | list }}"
+                      berorte: "{{ retur | selectattr('id', 'in', [lampe] + striber) | list }}"
+                  - alias: Gem hver berørt lampe én gang før den første ændring
+                    repeat:
+                      for_each: "{{ berorte }}"
+                      sequence:
+                        - if: "{{ states[repeat.item.scene] is none }}"
+                          then:
+                            - action: scene.create
+                              data:
+                                scene_id: "{{ repeat.item.scene.split('.')[1] }}"
+                                snapshot_entities: "{{ [repeat.item.id] }}"
                   # Når en strip er slukket, skjuler HA dens effekt og lysstyrke. Læs dem før første ændring.
                   - &vaek_striber
                     alias: Tænd slukkede strips blødt uden at skifte effekt
@@ -1034,18 +1062,37 @@ actions:
                     repeat:
                       for_each: "{{ stribedata | selectattr('slukket') | list }}"
                       sequence:
-                        - action: light.turn_on
+                        - variables:
+                            tidligere: "{{ repeat.item }}"
+                        - &gendan_skjult_effekt
+                          action: light.turn_on
                           continue_on_error: true
                           target:
-                            entity_id: "{{ repeat.item.id }}"
+                            entity_id: "{{ tidligere.id }}"
                           data:
-                            effect: "{{ repeat.item.foer }}"
-                            brightness: "{{ repeat.item.styrke }}"
-                            transition: 1
-                  - alias: Gendan lampen
-                    action: scene.turn_on
-                    target:
-                      entity_id: "{{ 'scene.' ~ scene_navn }}"
+                            effect: "{{ tidligere.foer }}"
+                            brightness: "{{ tidligere.styrke }}"
+                            transition: 0
+                        - wait_template: >-
+                            {{ state_attr(tidligere.id,'effect') == tidligere.foer and
+                               (state_attr(tidligere.id,'brightness') | int(-10) - tidligere.styrke) | abs <= 3 }}
+                          timeout:
+                            seconds: 1
+                          continue_on_timeout: true
+                        - if: "{{ not wait.completed and is_state(tidligere.id,'on') }}"
+                          then:
+                            - *gendan_skjult_effekt
+                            - delay:
+                                milliseconds: 500
+                  - &gendan_enkeltvis
+                    alias: Gendan lamperne enkeltvis, så én fejl ikke stopper resten
+                    repeat:
+                      for_each: "{{ berorte }}"
+                      sequence:
+                        - action: scene.turn_on
+                          continue_on_error: true
+                          target:
+                            entity_id: "{{ repeat.item.scene }}"
                   # Ved flere lamper skrives kun første gang, mens bogmærket stadig er uændret.
                   - &gem_besoeg
                     alias: Gem et automatisk besøg i bogmærket
@@ -1057,40 +1104,120 @@ actions:
                           entity_id: "{{ bogmaerke }}"
                         data:
                           value: "{{ bogdel ~ besoeg ~ historik[:13 * (antal_pladser - 1)] }}"
-                  - alias: Fjern den midlertidige scene
-                    action: scene.delete
-                    continue_on_error: true
-                    target:
-                      entity_id: "{{ 'scene.' ~ scene_navn }}"
-                  - if: "{{ profiler | count > 0 and taendt and not is_state(lampe, 'on') }}"
-                    then:
-                      - wait_template: "{{ is_state(lampe, 'on') }}"
-                        timeout: "00:00:02"
-                        continue_on_timeout: true
-                  - if: "{{ loeje == 'spor' or (profiler | count > 0 and taendt) }}"
+                  - if: "{{ loeje == 'spor' }}"
                     then:
                       - delay:
                           milliseconds: 400
-                  # Samme oprydning bruges efter dans og farvelege. En tom lysliste ville ramme hele profilen.
-                  - &genoptag_lys
-                    alias: Giv de berørte lamper tilbage til Adaptive Lighting
-                    repeat:
-                      for_each: "{{ profiler }}"
-                      sequence:
-                        - variables:
-                            frigiv: >-
-                              {% set berorte = [lampe] + striber + (expand(lampe) | map(attribute='entity_id') | list) %}
-                              {{ (state_attr(repeat.item, 'manual_control') or [])
-                                 | select('in', berorte) | reject('in', manuelle)
-                                 | select('is_state', 'on') | unique | list }}
-                        - if: "{{ is_state(repeat.item, 'on') and frigiv | count > 0 }}"
-                          then:
-                            - action: "{{ 'adaptive_lighting.set_manual_control' }}"
-                              continue_on_error: true
-                              data:
-                                entity_id: "{{ repeat.item }}"
-                                lights: "{{ frigiv }}"
-                                manual_control: false
+
+  - alias: Slutkontrol før Adaptive Lighting får lamperne tilbage
+    if: "{{ leg == 'lys' }}"
+    then:
+      - delay:
+          milliseconds: 1400
+      - variables:
+          brugte: >-
+            {% set ns = namespace(poster=[]) %}
+            {% for p in retur if states[p.scene] is not none %}
+              {% set ns.poster = ns.poster + [p] %}
+            {% endfor %}
+            {{ ns.poster }}
+          fejl_id: "{{ 'nisse_lys_' ~ this.entity_id.split('.')[1] }}"
+      # Tillad små afrundingsforskelle fra dæmpere og farvekonvertering.
+      - &kontroller_lys
+        alias: Find manglende svar og afvigelser fra lyset før runden
+        variables:
+          berorte: >-
+            {% set ns = namespace(fejl=[]) %}
+            {% for p in brugte %}
+              {% set lys = p.id %}
+              {% set tjek = namespace(fejl=states(lys) != p.status) %}
+              {% if p.status == 'on' and not tjek.fejl %}
+                {% if p.styrke is number and (state_attr(lys,'brightness') | int(-10) - p.styrke) | abs > 3 %}
+                  {% set tjek.fejl = true %}
+                {% endif %}
+                {% if p.effekt and state_attr(lys,'effect') != p.effekt %}
+                  {% set tjek.fejl = true %}
+                {% endif %}
+                {% if p.farve is not none %}
+                  {% set nu = state_attr(lys,p.felt) %}
+                  {% if p.farve is number %}
+                    {% if (nu | float(-100) - p.farve) | abs > 60 %}{% set tjek.fejl = true %}{% endif %}
+                  {% elif nu is not sequence or nu | count != p.farve | count %}
+                    {% set tjek.fejl = true %}
+                  {% else %}
+                    {% set tolerance = 0.015 if p.felt == 'xy_color' else 5 %}
+                    {% for v in p.farve %}
+                      {% if (nu[loop.index0] | float(-100) - v | float(0)) | abs > tolerance %}
+                        {% set tjek.fejl = true %}
+                      {% endif %}
+                    {% endfor %}
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+              {% if tjek.fejl %}{% set ns.fejl = ns.fejl + [p] %}{% endif %}
+            {% endfor %}
+            {{ ns.fejl }}
+      - &gentag_gendannelse
+        if: "{{ berorte | count > 0 }}"
+        then:
+          - *gendan_enkeltvis
+          - delay:
+              seconds: 2
+      - *kontroller_lys
+      - *gentag_gendannelse
+      - *kontroller_lys
+      - repeat:
+          for_each: "{{ brugte }}"
+          sequence:
+            - action: scene.delete
+              continue_on_error: true
+              target:
+                entity_id: "{{ repeat.item.scene }}"
+            - if: "{{ profiler | count > 0 }}"
+              then:
+                - variables:
+                    lampe: "{{ repeat.item.id }}"
+                    striber: []
+                - &genoptag_lys
+                  alias: Giv de berørte lamper tilbage til Adaptive Lighting
+                  repeat:
+                    for_each: "{{ profiler }}"
+                    sequence:
+                      - variables:
+                          frigiv: >-
+                            {% set berorte = [lampe] + striber + (expand(lampe) | map(attribute='entity_id') | list) %}
+                            {% set nye = (state_attr(repeat.item, 'manual_control') or [])
+                               | select('in', berorte) | reject('in', manuelle) | unique | list %}
+                            {{ nye if leg == 'lys' else nye | select('is_state','on') | list }}
+                      - if: "{{ is_state(repeat.item, 'on') and frigiv | count > 0 }}"
+                        then:
+                          - action: "{{ 'adaptive_lighting.set_manual_control' }}"
+                            continue_on_error: true
+                            data:
+                              entity_id: "{{ repeat.item }}"
+                              lights: "{{ frigiv }}"
+                              manual_control: false
+
+      - if: "{{ berorte | count > 0 }}"
+        then:
+          - action: persistent_notification.create
+            continue_on_error: true
+            data:
+              notification_id: "{{ fejl_id }}"
+              title: Nisseløjer · Tjek lyset
+              message: >-
+                Efter lysløjerne kl. {{ now().strftime('%H:%M') }} kunne Home Assistant ikke bekræfte
+                den oprindelige tilstand for {{ berorte | map(attribute='id') | join(', ') }}.
+                Tjek lamperne og forbindelsen til dem.
+        else:
+          - action: persistent_notification.dismiss
+            continue_on_error: true
+            data:
+              notification_id: "{{ fejl_id }}"
+      # Dashboardets egen Lysløjer-knap er altid lydløs. Start følger stadig talevalget.
+      - if: "{{ kortvalg == 'lys' }}"
+        then:
+          - stop: Lysløjer fra dashboardet er færdige. Højttaleren skal forblive i ro.
 
   - alias: Tjek om nissen skal tale
     variables:
