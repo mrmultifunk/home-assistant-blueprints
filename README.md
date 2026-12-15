@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.9.0
+### Kom i gang · v1.10.0
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne og gem. **Kør handlinger** starter et besøg med det samme.
@@ -309,7 +309,11 @@ Hvis lydprøven når frem til højttalerkontrollen og bliver blokeret, kan du se
 
 Tryk på **Nissefest** på det opdaterede dashboard, eller vælg legen som handling for din startknap under **Højttaler og leg**. Tillad manuel tale og vælg højttaler og stemme. Festen starter kun manuelt. Den indgår hverken i **Overrask mig**, de tilfældige besøg eller morgenrutinen.
 
-Nissen inviterer til dans. Lyset starter først, når højttaleren har meldt afspilning og derefter er blevet ledig igen. Ved problemer med afspilningen kan du se en besked i Home Assistants notifikationer.
+Nissen inviterer til dans og venter, til højttaleren er færdig med at tale. Derefter spiller den [Nissevrik](https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/7736bf537995838db28960793e3ad0cc9d69e2bc/Audio/Nissevrik.mp3), en original julemelodi med klokkespil, strygere og bjælder. Musikken varer 20 sekunder ved 96 slag i minuttet. Lyset starter, når højttaleren melder afspilning, og skifter hold hvert andet slag. Forsinkelser i højttaler og lamper kan påvirke timingen.
+
+**Musik til Nissefest** er slået til fra start. Højttaleren henter MP3-filen direkte fra GitHub. Under **Flere indstillinger → Musik til Nissefest** kan du slette adressen for at slå musikken fra. Du kan også lægge [Nissevrik.mp3](Audio/Nissevrik.mp3) i roden af Home Assistants lokale mediemappe og skrive `media-source://media_source/local/Nissevrik.mp3` i feltet. Bruger du din egen MP3, så vælg et klip på 20 sekunder.
+
+Højttaleren bruger samme lydstyrke til musik og tale. Hvis den ikke bekræfter musikken inden for seks sekunder, danser lyset alligevel, og Home Assistant viser en notifikation. Uden bekræftet afspilning af selve invitationen starter festen ikke.
 
 De valgte lamper fordeles tilfældigt på op til fire hold. Farvepærer skifter mellem fem farver, dæmpbare lamper pulserer mellem 20 og 65 %, og rene tænd/sluk-lamper blinker på skift. Festen varer cirka 20 sekunder plus den tid, lamperne bruger på at svare. Både tændte og slukkede lamper deltager, medmindre du har valgt **Dril kun med tændte lamper**. Nissen respekterer også indstillingen for Adaptive Lighting. Lad festen køre færdig, så nissen kan gendanne lyset.
 

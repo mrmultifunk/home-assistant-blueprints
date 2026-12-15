@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.9.0"
+  name: "🎅 Nisseløjer med lyset · v1.10.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -10,7 +10,7 @@ blueprint:
     Vil du begrænse besøgene til en bestemt aftale? Åbn **Kalender**.
     Vil du lege med lyd? Åbn **Højttaler og leg**. Tale er slået fra som standard.
 
-    **Nissefest** er kun til manuel start. Nissen inviterer først til dans, og så skifter de valgte lamper farve og styrke i cirka 20 sekunder.
+    **Nissefest** er kun til manuel start. Nissen inviterer først til dans. Derefter spiller Nissevrik, mens lyset danser i cirka 20 sekunder.
 
     [Hent syv knapper til dashboardet](https://github.com/mrmultifunk/home-assistant-blueprints#nissens-dashboard)
   input:
@@ -334,6 +334,15 @@ blueprint:
           default: []
           selector:
             condition: {}
+        festmusik:
+          name: Musik til Nissefest
+          description: |
+            Nissevrik er en julemelodi på 20 sekunder. Højttaleren henter den fra GitHub.
+            Lad feltet stå tomt for en fest uden musik. Du kan også angive en lokal MP3,
+            fx media-source://media_source/local/Nissevrik.mp3.
+          default: "https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/7736bf537995838db28960793e3ad0cc9d69e2bc/Audio/Nissevrik.mp3"
+          selector:
+            text: {}
         fast_lydstyrke:
           name: Fast lydstyrke ved tale
           description: |
@@ -401,6 +410,7 @@ variables:
   sprog: !input sprog
   lydloft: !input lydloft
   fast_lydstyrke: !input fast_lydstyrke
+  festmusik: !input festmusik
   hilsner: !input hilsner
   knapstart: >-
     {{ trigger is not defined or trigger.id | default(none) in [none, 'nisse_knap'] }}
@@ -834,7 +844,8 @@ actions:
           notification_id: "{{ lydproeve_id }}"
 
   # Home Assistant skjuler lydstyrken i tilstanden off. Væk kun Cast-højttalere.
-  - alias: Væk en Cast-højttaler i standby før lydkontrollen
+  - &vaek_cast
+    alias: Væk en Cast-højttaler i standby før lydkontrollen
     if: >-
       {{ skal_tale and is_state(hoejttaler, 'off')
          and state_attr(hoejttaler, 'volume_level') is none
@@ -946,18 +957,6 @@ actions:
               - wait_template: "{{ states(hoejttaler) in ['idle', 'off'] }}"
                 timeout: "00:01:00"
                 continue_on_timeout: true
-              - if: >-
-                  {{ wait.completed and juster
-                     and states(hoejttaler) in ['idle', 'off']
-                     and not state_attr(hoejttaler, 'is_volume_muted')
-                     and (state_attr(hoejttaler, 'volume_level') | float(-1) - loft) | abs <= 0.001 }}
-                then:
-                  - action: media_player.volume_set
-                    continue_on_error: true
-                    target:
-                      entity_id: "{{ hoejttaler }}"
-                    data:
-                      volume_level: "{{ oprindelig }}"
               - if: "{{ wait.completed }}"
                 then:
                   - alias: Nissefest efter den afsluttede invitation
@@ -1002,6 +1001,47 @@ actions:
                             data:
                               scene_id: "{{ legescene }}"
                               snapshot_entities: "{{ fest.alle }}"
+                          - alias: Spil Nissevrik når nissen er færdig med at tale
+                            if: "{{ festmusik | trim | length > 0 }}"
+                            then:
+                              - *vaek_cast
+                              - if: >-
+                                  {% set niveau = state_attr(hoejttaler, 'volume_level') | float(-1) %}
+                                  {{ states(hoejttaler) in ['idle','off']
+                                     and not state_attr(hoejttaler, 'is_volume_muted')
+                                     and 0 < niveau <= loft + 0.001 }}
+                                then:
+                                  - action: media_player.play_media
+                                    continue_on_error: true
+                                    target:
+                                      entity_id: "{{ hoejttaler }}"
+                                    data:
+                                      media_content_id: "{{ festmusik | trim }}"
+                                      media_content_type: audio/mpeg
+                                  - wait_template: "{{ is_state(hoejttaler, 'playing') }}"
+                                    timeout: "00:00:06"
+                                    continue_on_timeout: true
+                                  - if: "{{ not wait.completed }}"
+                                    then:
+                                      - action: persistent_notification.create
+                                        continue_on_error: true
+                                        data:
+                                          notification_id: "{{ lydproeve_id }}"
+                                          title: Nissefest · Musik
+                                          message: >-
+                                            Højttaleren bekræftede ikke musikken. Lyset danser alligevel.
+                                            Tjek adgangen til MP3-filen under Flere indstillinger → Musik til Nissefest.
+                                else:
+                                  - action: persistent_notification.create
+                                    continue_on_error: true
+                                    data:
+                                      notification_id: "{{ lydproeve_id }}"
+                                      title: Nissefest · Musik
+                                      message: >-
+                                        Musikken blev sprunget over. Højttaleren skal være ledig, have lyd på og
+                                        melde en lydstyrke inden for det valgte loft efter invitationen.
+                          - variables:
+                              feststart: "{{ as_timestamp(now()) }}"
                           - alias: Lad et nyt hold lyse op, mens det forrige dæmpes
                             repeat:
                               count: 16
@@ -1060,7 +1100,10 @@ actions:
                                       target:
                                         entity_id: "{{ sluk }}"
                                 - delay:
-                                    milliseconds: 1250
+                                    # To taktslag ved 96 BPM. Træk tiden til lampernes svar fra.
+                                    milliseconds: >-
+                                      {% set rest = (trin + 1) * 1250 - (as_timestamp(now()) - feststart) * 1000 %}
+                                      {{ [1250, [750, rest | round(0) | int] | max] | min }}
                           - alias: Gendan lyset efter festen
                             action: scene.turn_on
                             continue_on_error: true
@@ -1082,6 +1125,25 @@ actions:
                                     - variables:
                                         lampe: "{{ repeat.item }}"
                                     - *genoptag_lys
+
+                      - if: "{{ festmusik | trim | length > 0 and juster }}"
+                        then:
+                          - wait_template: "{{ states(hoejttaler) in ['idle','off'] }}"
+                            timeout: "00:00:05"
+                            continue_on_timeout: true
+
+                  - if: >-
+                      {{ juster
+                         and states(hoejttaler) in ['idle', 'off']
+                         and not state_attr(hoejttaler, 'is_volume_muted')
+                         and (state_attr(hoejttaler, 'volume_level') | float(-1) - loft) | abs <= 0.001 }}
+                    then:
+                      - action: media_player.volume_set
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ hoejttaler }}"
+                        data:
+                          volume_level: "{{ oprindelig }}"
 
                   - alias: Gem kun et afsnit, der er spillet færdigt
                     if: "{{ leg == 'bog' and gemt != (dag ~ '|' ~ nummer) }}"
