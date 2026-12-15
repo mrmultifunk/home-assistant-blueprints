@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.8.0"
+  name: "🎅 Nisseløjer med lyset · v1.8.1"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -336,6 +336,8 @@ blueprint:
             Slå til for at skrue både op og ned til det valgte niveau, før nissen taler.
             Slå fra for kun at bruge niveauet som et loft. Højttaleren skal være ledig
             og have lyd på. Nissen forsøger at gendanne niveauet efter talen.
+            En Cast-højttaler i standby kan blive vækket og give en forbindelseslyd.
+            Se Home Assistants notifikationer, hvis lydprøven bliver blokeret.
           default: false
           selector:
             boolean: {}
@@ -807,10 +809,49 @@ actions:
                                 lights: "{{ frigiv }}"
                                 manual_control: false
 
+  - alias: Tjek om nissen skal tale
+    variables:
+      skal_tale: >-
+        {{ tale_ok and hoejttaler and stemme and (leg != 'lys' or hilsner | trim | length > 0) }}
+      lydproeve_id: "{{ 'nisse_lyd_' ~ this.entity_id.split('.')[1] }}"
+
+  - if: "{{ leg == 'lydproeve' }}"
+    then:
+      - action: persistent_notification.dismiss
+        continue_on_error: true
+        data:
+          notification_id: "{{ lydproeve_id }}"
+
+  # Home Assistant skjuler lydstyrken i tilstanden off. Væk kun Cast-højttalere.
+  - alias: Væk en Cast-højttaler i standby før lydkontrollen
+    if: >-
+      {{ skal_tale and is_state(hoejttaler, 'off')
+         and state_attr(hoejttaler, 'volume_level') is none
+         and not state_attr(hoejttaler, 'is_volume_muted')
+         and is_state_attr(hoejttaler, 'device_class', 'speaker')
+         and hoejttaler in integration_entities('cast') }}
+    then:
+      - action: media_player.turn_on
+        continue_on_error: true
+        target:
+          entity_id: "{{ hoejttaler }}"
+      - wait_template: >-
+          {{ (is_state(hoejttaler, 'idle') and state_attr(hoejttaler, 'volume_level') is number)
+             or states(hoejttaler) in ['playing','paused','buffering','unavailable'] }}
+        timeout: "00:00:10"
+        continue_on_timeout: true
+
+  - alias: Gem højttalerens svar i sporingen
+    if: "{{ skal_tale }}"
+    then:
+      - variables:
+          afspillerstatus: "{{ states(hoejttaler) }}"
+          lydniveau: "{{ state_attr(hoejttaler, 'volume_level') }}"
+          lydloes: "{{ state_attr(hoejttaler, 'is_volume_muted') }}"
+
   - alias: Afspil den valgte leg eller en almindelig nissehilsen
     if: >-
-      {{ tale_ok and hoejttaler and stemme and (leg != 'lys' or hilsner | trim | length > 0)
-         and states(hoejttaler) in ['idle', 'off']
+      {{ skal_tale and states(hoejttaler) in ['idle', 'off']
          and not state_attr(hoejttaler, 'is_volume_muted')
          and state_attr(hoejttaler, 'volume_level') is number
          and 0 < state_attr(hoejttaler, 'volume_level') <= 1 }}
@@ -974,3 +1015,45 @@ actions:
                       entity_id: "{{ hoejttaler }}"
                     data:
                       volume_level: "{{ oprindelig }}"
+              - variables:
+                  lydfejl: >-
+                    Nissen sendte en talebesked, men højttaleren meldte ikke afspilning inden for 15 sekunder.
+                    Tjek loggen for fejl fra {{ stemme }} og Cast.
+              - &vis_lydfejl
+                alias: Vis årsagen, hvis lydprøven ikke kunne gennemføres
+                if: "{{ leg == 'lydproeve' and lydfejl | trim | length > 0 }}"
+                then:
+                  - action: persistent_notification.create
+                    continue_on_error: true
+                    data:
+                      notification_id: "{{ lydproeve_id }}"
+                      title: Nisseløjer · Lydprøve
+                      message: |-
+                        {{ lydfejl | trim }}
+
+                        {{ hoejttaler }} · {{ states(hoejttaler) }}
+                        Lydstyrke {{ ((state_attr(hoejttaler, 'volume_level') * 100) | round(0) ~ ' %') if state_attr(hoejttaler, 'volume_level') is number else 'ukendt' }}
+        else:
+          - variables:
+              lydfejl: >-
+                Højttaleren bekræftede ikke den valgte lydstyrke på {{ (loft * 100) | round(0) }} %
+                eller blev optaget. Tjek den aktuelle lydstyrke og prøv igen.
+          - *vis_lydfejl
+    else:
+      - if: "{{ leg == 'lydproeve' }}"
+        then:
+          - variables:
+              lydfejl: >-
+                {% set niveau = state_attr(hoejttaler, 'volume_level') %}
+                {% if states(hoejttaler) in ['unknown','unavailable'] %}
+                  Højttaleren er utilgængelig. Kontrollér forbindelsen og den valgte højttaler.
+                {% elif states(hoejttaler) not in ['idle','off'] %}
+                  Højttaleren er optaget. Stop afspilningen helt og prøv igen.
+                {% elif state_attr(hoejttaler, 'is_volume_muted') %}
+                  Højttaleren er på lydløs. Slå lyden til og prøv igen.
+                {% elif niveau is not number or niveau < 0 or niveau > 1 %}
+                  Home Assistant kan ikke læse lydstyrken. Tænd højttaleren i Home Assistant og prøv igen.
+                {% else %}
+                  Lydstyrken er 0 %. Skru lidt op på højttaleren og prøv igen.
+                {% endif %}
+          - *vis_lydfejl
