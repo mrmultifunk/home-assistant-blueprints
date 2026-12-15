@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.14.2"
+  name: "🎅 Nisseløjer med lyset · v1.15.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -12,7 +12,7 @@ blueprint:
 
     **Nissefest** er kun til manuel start. Nissen inviterer først til dans. Derefter spiller en julemelodi, mens lyset danser i cirka 20 sekunder.
 
-    [Hent syv knapper til dashboardet](https://github.com/mrmultifunk/home-assistant-blueprints#nissens-dashboard)
+    [Hent otte knapper til dashboardet](https://github.com/mrmultifunk/home-assistant-blueprints#nissens-dashboard)
   input:
     lys:
       name: Hvilke lamper må nissen bruge?
@@ -393,7 +393,7 @@ blueprint:
             boolean: {}
         startknapper:
           name: Egne startknapper
-          description: Valgfrit. Brug en knaphjælper til en fast leg eller til Trylleordet. Dashboardkortets syv knapper virker uden hjælpere.
+          description: Valgfrit. Brug en knaphjælper til en fast leg eller til Trylleordet. Dashboardkortets otte knapper virker uden hjælpere.
           default: []
           selector:
             entity:
@@ -532,7 +532,7 @@ variables:
   valg: >-
     {% if tidsbesoeg %}lys
     {% elif not knapstart %}{{ morgenleg }}
-    {% elif kortvalg %}{{ kortvalg if kortvalg in ['lys','overraskelse','mad','farve','dans','nys','lydproeve','fest'] else 'ukendt' }}
+    {% elif kortvalg %}{{ kortvalg if kortvalg in ['lys','overraskelse','mad','farve','dans','nys','lydproeve','fest','fjol','prut'] else 'ukendt' }}
     {% elif menu %}
       {% set navne = {"lysløjer": "lys", "nissefest": "fest", "lydprøve": "lydproeve", "overrask mig": "overraskelse", "nissens morgenmad": "mad", "farvejagten": "farve", "nissedans": "dans", "nissen nyser": "nys", "dagens nissehistorie": "bog", "skattejagt": "skat", "den forsvundne sok": "sok", "trylleordet": "magi"} %}
       {{ navne.get(states(menu) | lower | trim, 'ukendt') }}
@@ -554,7 +554,7 @@ conditions:
       - alias: Manuel start fra nissens dashboard
         condition: template
         value_template: >-
-          {{ kortvalg | default('') in ['lys','overraskelse','mad','farve','dans','nys','lydproeve','fest']
+          {{ kortvalg | default('') in ['lys','overraskelse','mad','farve','dans','nys','lydproeve','fest','fjol','prut']
              and this.state == 'on' }}
       - alias: Et nyt tryk på en startknap
         condition: template
@@ -770,8 +770,21 @@ actions:
         {% if leg in ['farve','nys','magi'] and mulige.farve %}{{ mulige.farve | random }}
         {% elif leg == 'dans' and mulige.daemp %}{{ mulige.daemp | random }}
         {% else %}{{ '' }}{% endif %}
+      # Vælg replik og lyd samlet én gang. Kun kortets tryk og lange tryk kan vælge dem.
+      fjollelyde:
+        - tekst: Vær stille, vær stille, min røv skal spille!
+          fil: Kaempeprut.mp3
+        - tekst: Jeg har øvet mig på min numsetrompet. Vil I høre tre toner?
+          fil: Numsetrompet.mp3
+        - tekst: Hov! Hvem har puttet en fjeder i min nissehue?
+          fil: Hoppehue.mp3
+        - tekst: Min kælk har fået ski på! Lige ned i risengrøden!
+          fil: Kaelk.mp3
+      fjol: "{{ fjollelyde[0] if leg == 'prut' else (fjollelyde | random) if leg == 'fjol' else {} }}"
       legetekst: >-
-        {% if leg == 'lydproeve' %}
+        {% if fjol %}
+          {{ fjol.tekst }}
+        {% elif leg == 'lydproeve' %}
           Godmorgen fra nissen. Jeg har sat risengrøden på bordet. Kan I høre mig helt hen til den anden ende af køkkenet?
         {% elif leg == 'fest' %}
           Ho ho, det er jeres nisse! Jeg har inviteret lamperne til fest.
@@ -798,6 +811,9 @@ actions:
         {% endif %}
 
   - choose:
+      - conditions: "{{ fjol | count > 0 and (not knapstart or kortvalg != leg) }}"
+        sequence:
+          - stop: Fjollelyde kræver et tryk på dashboardet.
       - conditions: "{{ leg == 'fest' and (not knapstart or not mulige.alle) }}"
         sequence:
           - stop: Nissefest kræver manuel start og mindst én tilgængelig lampe.
@@ -1296,7 +1312,7 @@ actions:
         {{ tale_ok and hoejttaler and stemme and (leg != 'lys' or hilsner | trim | length > 0) }}
       lydproeve_id: "{{ 'nisse_lyd_' ~ this.entity_id.split('.')[1] }}"
 
-  - if: "{{ leg in ['lydproeve','fest'] }}"
+  - if: "{{ leg in ['lydproeve','fest','fjol','prut'] }}"
     then:
       - action: persistent_notification.dismiss
         continue_on_error: true
@@ -1352,7 +1368,7 @@ actions:
               {% set tekst = tekst | replace('fra nissen.', 'fra ' ~ navn ~ '.') %}
             {% elif navn and leg == 'fest' %}
               {% set tekst = tekst | replace('det er jeres nisse!', 'det er ' ~ navn ~ '!') %}
-            {% elif navn %}
+            {% elif navn and not fjol %}
               {% set tekst = 'Hej, det er ' ~ navn ~ '! ' ~ tekst %}
             {% endif %}
             {{ tekst | replace('{navn}', navn or 'nissen') }}
@@ -1435,6 +1451,49 @@ actions:
                 continue_on_timeout: true
               - if: "{{ wait.completed }}"
                 then:
+                  - alias: Afspil fjollelyden, når nissen er færdig med at tale
+                    if: "{{ fjol | count > 0 and knapstart and kortvalg == leg }}"
+                    then:
+                      - *vaek_cast
+                      - if: >-
+                          {% set niveau = state_attr(hoejttaler, 'volume_level') | float(-1) %}
+                          {{ states(hoejttaler) in ['idle','off']
+                             and not state_attr(hoejttaler, 'is_volume_muted')
+                             and 0 < niveau <= loft + 0.001
+                             and (not fast_lydstyrke or niveau >= loft - 0.001) }}
+                        then:
+                          - action: media_player.play_media
+                            continue_on_error: true
+                            target:
+                              entity_id: "{{ hoejttaler }}"
+                            data:
+                              media_content_id: "{{ 'https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/e2d29128fc9e0844a6768674ffdb3ee9322ddd72/Audio/' ~ fjol.fil }}"
+                              media_content_type: audio/mpeg
+                          - wait_template: "{{ is_state(hoejttaler, 'playing') }}"
+                            timeout: "00:00:08"
+                            continue_on_timeout: true
+                          - if: "{{ wait.completed }}"
+                            then:
+                              - wait_template: "{{ states(hoejttaler) in ['idle','off'] }}"
+                                timeout: "00:00:15"
+                                continue_on_timeout: true
+                            else:
+                              - action: persistent_notification.create
+                                continue_on_error: true
+                                data:
+                                  notification_id: "{{ lydproeve_id }}"
+                                  title: Nisseløjer · Fjollelyde
+                                  message: >-
+                                    Højttaleren bekræftede ikke afspilning af {{ fjol.fil }}.
+                                    Tjek højttalerens adgang til raw.githubusercontent.com.
+                        else:
+                          - action: persistent_notification.create
+                            continue_on_error: true
+                            data:
+                              notification_id: "{{ lydproeve_id }}"
+                              title: Nisseløjer · Fjollelyde
+                              message: Højttaleren var optaget, på lydløs eller uden for den valgte lydstyrke efter replikken.
+
                   - alias: Nissefest efter den afsluttede invitation
                     if: "{{ leg == 'fest' and knapstart }}"
                     then:
@@ -1720,14 +1779,14 @@ actions:
                     Nissen sendte en talebesked, men højttaleren meldte ikke afspilning inden for 15 sekunder.
                     Tjek loggen for fejl fra {{ stemme }} og Cast.
               - &vis_lydfejl
-                alias: Vis årsagen, hvis lydprøven eller invitationen ikke kunne afspilles
-                if: "{{ leg in ['lydproeve','fest'] and lydfejl | trim | length > 0 }}"
+                alias: Vis årsagen, hvis højttaleren ikke kunne afspille lyden
+                if: "{{ leg in ['lydproeve','fest','fjol','prut'] and lydfejl | trim | length > 0 }}"
                 then:
                   - action: persistent_notification.create
                     continue_on_error: true
                     data:
                       notification_id: "{{ lydproeve_id }}"
-                      title: "{{ 'Nisseløjer · Nissefest' if leg == 'fest' else 'Nisseløjer · Lydprøve' }}"
+                      title: "{{ 'Nisseløjer · Fjollelyde' if fjol else 'Nisseløjer · Nissefest' if leg == 'fest' else 'Nisseløjer · Lydprøve' }}"
                       message: |-
                         {{ lydfejl | trim }}
 
@@ -1740,7 +1799,7 @@ actions:
                 eller blev optaget. Tjek den aktuelle lydstyrke og prøv igen.
           - *vis_lydfejl
     else:
-      - if: "{{ leg in ['lydproeve','fest'] }}"
+      - if: "{{ leg in ['lydproeve','fest','fjol','prut'] }}"
         then:
           - variables:
               lydfejl: >-

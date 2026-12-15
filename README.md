@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.14.2
+### Kom i gang · v1.15.0
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne, skriv eventuelt **Nissens navn** og gem. **Kør handlinger** starter et besøg med det samme.
@@ -345,6 +345,12 @@ Prøven bruger samme sætning, stemme og indstilling for lydstyrke ved hver afsp
 
 Hvis lydprøven når frem til højttalerkontrollen og bliver blokeret, kan du se hvorfor i **Notifikationer** i Home Assistant. Prøv igen, når højttaleren er ledig og har lyd på. Den næste lydprøve fjerner den gamle besked.
 
+### Fjollelyde
+
+Tryk på **Fjollelyde** for en tilfældig replik og en lyd. Hold knappen inde for altid at få “Vær stille, vær stille, min røv skal spille!” efterfulgt af en [kæmpeprut](Audio/Kaempeprut.mp3). De øvrige lyde er [numsetrompeten](Audio/Numsetrompet.mp3), [hoppehuen](Audio/Hoppehue.mp3) og [kælketuren](Audio/Kaelk.mp3).
+
+Fjollelyde kører kun fra dashboardet og ændrer ingen lamper. Brug den samme højttaler, stemme og lydstyrke som til Lydprøve. Højttaleren skal kunne hente MP3-filer fra GitHub. Du behøver ingen ekstra hjælpere.
+
 ### Nissefest
 
 Tryk på **Nissefest** på det opdaterede dashboard, eller vælg legen som handling for din startknap under **Højttaler og leg**. Tillad manuel tale og vælg højttaler og taletjeneste. Festen starter kun manuelt. Den indgår hverken i **Overrask mig**, de tilfældige besøg eller morgenrutinen.
@@ -373,17 +379,17 @@ Kortet viser de seneste fem automatiske besøg med lokal dato, tid og aktivitet,
 
 #### Manuel betjening
 
-[Kopiér kortet med syv knapper](Dashboard/nissens_dashboard.yaml) · [Åbn som rå YAML](https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/main/Dashboard/nissens_dashboard.yaml)
+[Kopiér kortet med otte knapper](Dashboard/nissens_dashboard.yaml) · [Åbn som rå YAML](https://raw.githubusercontent.com/mrmultifunk/home-assistant-blueprints/main/Dashboard/nissens_dashboard.yaml)
 
 Kortet bruger Home Assistants indbyggede knapper og kræver ingen hjælpere.
 
 1. Find automationens entitets-id under **Udviklerværktøjer → Tilstande**.
-2. Vælg **Tilføj kort → Manuelt** på dashboardet. Indsæt kortet og erstat `automation.nisse` på linjen med `&nisse` med dit eget id. Lad `&nisse` og `*nisse` stå, så alle syv knapper bruger samme automation.
+2. Vælg **Tilføj kort → Manuelt** på dashboardet. Indsæt kortet og erstat `automation.nisse` på linjen med `&nisse` med dit eget id. Lad `&nisse` og `*nisse` stå, så alle otte knapper bruger samme automation.
 3. Gem og tryk på **Lysløjer**. Kortet viser, om automationen er tilgængelig, om den kører, og hvornår den sidst startede. Hvis du skifter id senere, kan Home Assistant have skrevet det ud ved hver knap. Ret i så fald alle forekomster.
 
 **Hvis der ikke sker noget**, så tjek først, om tidspunktet for seneste start ændrer sig. Hvis det står stille, så tjek id, ekstra betingelser og om en leg allerede er i gang. Hvis det ændrer sig, så åbn automationens seneste sporing. Kalenderen, lampens egenskaber og højttalerens tilstand kan stoppe legen efter start. En start er ingen garanti for, at hele legen blev gennemført.
 
-**Lysløjer** på dashboardet er altid lydløs. Både ikonet og selve knappen starter kun lyset, også når tale er tilladt. Din almindelige startknap og automatiske besøg følger fortsat dit talevalg. **Overrask mig**, **Nissens morgenmad**, **Farvejagten**, **Nissedans**, **Nissen nyser** og **Nissefest** kræver, at manuel tale er tilladt. Knapperne følger kalenderen og ekstra betingelser og virker kun, når automationen er slået til. De vælger legen direkte uden at ændre din morgenrutine.
+**Lysløjer** på dashboardet er altid lydløs. Både ikonet og selve knappen starter kun lyset, også når tale er tilladt. Din almindelige startknap og automatiske besøg følger fortsat dit talevalg. **Overrask mig**, **Nissens morgenmad**, **Farvejagten**, **Nissedans**, **Nissen nyser**, **Nissefest** og **Fjollelyde** kræver, at manuel tale er tilladt. Knapperne følger kalenderen og ekstra betingelser og virker kun, når automationen er slået til. De vælger legen direkte uden at ændre din morgenrutine.
 
 <details>
 <summary>Alle ni lege, bogmærket og trylleordet</summary>
