@@ -307,8 +307,11 @@ Prøven bruger samme sætning, stemme og indstilling for lydstyrke ved hver afsp
 
 Kortet bruger Home Assistants indbyggede knapper og kræver ingen hjælpere.
 
-1. Find automationens entitets-id. Er det `automation.nisse`, passer kortet allerede. Ellers skal du erstatte alle seks forekomster af `automation.nisse` i kortet med dit eget id.
-2. Redigér dashboardet, vælg **Tilføj kort → Manuelt**, indsæt hele kortet og gem.
+1. Find automationens entitets-id under **Udviklerværktøjer → Tilstande**.
+2. Vælg **Tilføj kort → Manuelt** på dashboardet. Indsæt kortet og erstat `automation.nisse` på linjen med `&nisse` med dit eget id. Lad `&nisse` og `*nisse` stå, så alle seks knapper bruger samme automation.
+3. Gem og tryk på **Lysløjer**. Kortet viser, om automationen er tilgængelig, om den kører, og hvornår den sidst startede. Hvis du skifter id senere, kan Home Assistant have skrevet det ud ved hver knap. Ret i så fald alle forekomster.
+
+**Hvis der ikke sker noget**, så tjek først, om tidspunktet for seneste start ændrer sig. Hvis det står stille, så tjek id, ekstra betingelser og om en leg allerede er i gang. Hvis det ændrer sig, så åbn automationens seneste sporing. Kalenderen, lampens egenskaber og højttalerens tilstand kan stoppe legen efter start. En start er ingen garanti for, at hele legen blev gennemført.
 
 **Lysløjer** virker uden tale. **Overrask mig**, **Nissens morgenmad**, **Farvejagten**, **Nissedans** og **Nissen nyser** kræver, at manuel tale er tilladt. Knapperne følger kalenderen og ekstra betingelser og virker kun, når automationen er slået til. De vælger legen direkte uden at ændre din morgenrutine.
 
