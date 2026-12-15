@@ -268,7 +268,7 @@ the blueprint alone does not migrate already saved input values.
 
 [Se blueprintet](Blueprints/nisseloejer.yaml) · [Importer i Home Assistant](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmrmultifunk%2Fhome-assistant-blueprints%2Fblob%2Fmain%2FBlueprints%2Fnisseloejer.yaml)
 
-### Kom i gang · v1.12.0
+### Kom i gang · v1.13.0
 
 1. Importér blueprintet, eller genimportér det, hvis du allerede har en automation.
 2. Vælg lamperne, skriv eventuelt **Nissens navn** og gem. **Kør handlinger** starter et besøg med det samme.
@@ -277,7 +277,8 @@ the blueprint alone does not migrate already saved input values.
 | Jeg vil gerne … | Åbn | Vælg |
 | --- | --- | --- |
 | Kun have besøg under en bestemt aftale | Kalender | Kalender og aftalens fulde titel |
-| Prøve en Nest Mini | Højttaler og leg | Kun når jeg selv starter, højttaler og en dansk stemme, fx Google Translate |
+| Prøve en Nest Mini | Højttaler og leg | Kun når jeg selv starter, højttaler og taletjeneste, fx Google AI TTS |
+| Skifte stemme i Google AI TTS | Højttaler og leg | Nissens stemme |
 | Lade nissen vælge en leg | Højttaler og leg | Overrask mig |
 | Starte når vi står op | Morgenrutine | En udløser og en leg. Husk at tillade tale om morgenen, hvis legen kræver det |
 | Holde lyset tændt | Lysløjer | Vælg kun Tæl nissens hop og en tændt dæmpbar lampe |
@@ -294,6 +295,14 @@ Nissen springer lamper over, hvis Adaptive Lighting allerede har markeret dem so
 
 Hvis en lampe hænger i manuel styring fra en tidligere version, så sluk og tænd den én gang i Home Assistant. Under **Udviklerværktøjer → Tilstande** kan du se, om lampen stadig står i `manual_control` på profilens hovedkontakt.
 
+### Vælg nissens stemme
+
+Under **Højttaler og leg** hedder det tidligere felt **Stemme** nu **Taletjeneste**. Dit valg af TTS-enhed bliver stående ved opdatering.
+
+Med **Google AI TTS** kan du vælge mellem 30 stemmer i **Nissens stemme**. Prøv fx Achird (venlig), Sulafat (varm) eller Puck (munter). Gem automationen og tryk på **Lydprøve** for at sammenligne stemmer med den samme sætning. Stemmen gælder alle nissens replikker, også historien og invitationen til Nissefest. Melodierne er uændrede.
+
+**Standard** beholder tjenestens stemme. Andre taletjenester bruger altid deres egen stemme. Ved en valgt Google AI-stemme bruger nissen `da-DK`, hvis sprogkoden står på `da`. Har du ladet feltet stå tomt, bruger tjenesten sit standardsprog.
+
 ### Prøv stemmen uden at tænde lys
 
 1. Tillad manuel tale under **Højttaler og leg**. Vælg **Lydprøve – kun tale** som handling for startknappen og **Kør handlinger**.
@@ -309,7 +318,7 @@ Hvis lydprøven når frem til højttalerkontrollen og bliver blokeret, kan du se
 
 ### Nissefest
 
-Tryk på **Nissefest** på det opdaterede dashboard, eller vælg legen som handling for din startknap under **Højttaler og leg**. Tillad manuel tale og vælg højttaler og stemme. Festen starter kun manuelt. Den indgår hverken i **Overrask mig**, de tilfældige besøg eller morgenrutinen.
+Tryk på **Nissefest** på det opdaterede dashboard, eller vælg legen som handling for din startknap under **Højttaler og leg**. Tillad manuel tale og vælg højttaler og taletjeneste. Festen starter kun manuelt. Den indgår hverken i **Overrask mig**, de tilfældige besøg eller morgenrutinen.
 
 Nissen inviterer til dans og venter, til højttaleren er færdig med at tale. Med **Julemix** spiller den én instrumental julemelodi pr. fest. De tre klip varer hver 20 sekunder ved 96 slag i minuttet.
 
@@ -422,6 +431,8 @@ på taleniveauet. En fast indstilling på højttaleren kan stadig opleves forske
 Her er et eksempel til Google AI TTS under `use_blueprint.input`. Brug `da` i stedet for `da-DK` til Google Translate.
 
 ```yaml
+stemme: tts.google_ai_tts
+stemmevalg: achird
 sprog: da-DK
 fast_lydstyrke: true
 lydloft: 20

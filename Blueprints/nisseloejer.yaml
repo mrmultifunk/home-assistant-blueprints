@@ -1,5 +1,5 @@
 blueprint:
-  name: "🎅 Nisseløjer med lyset · v1.12.0"
+  name: "🎅 Nisseløjer med lyset · v1.13.0"
   domain: automation
   source_url: https://github.com/mrmultifunk/home-assistant-blueprints/blob/main/Blueprints/nisseloejer.yaml
   homeassistant:
@@ -50,7 +50,7 @@ blueprint:
       name: Højttaler og leg
       icon: mdi:speaker
       collapsed: true
-      description: Vælg hvornår nissen må tale, din højttaler og en dansk stemme. Prøv selv lyden først. Vælg evt. fast lydstyrke under Flere indstillinger.
+      description: Vælg hvornår nissen må tale, din højttaler og taletjeneste. Prøv selv lyden først. Vælg evt. fast lydstyrke under Flere indstillinger.
       input:
         talevalg:
           name: Hvornår må nissen tale?
@@ -76,13 +76,85 @@ blueprint:
               filter:
                 - domain: media_player
         stemme:
-          name: Stemme
-          description: Vælg fx Google Translate. Sprogkoden er sat til da.
+          name: Taletjeneste
+          description: Vælg fx Google AI TTS eller Google Translate. Sprogkoden står under Flere indstillinger.
           default: ""
           selector:
             entity:
               filter:
                 - domain: tts
+        stemmevalg:
+          name: Nissens stemme
+          description: |
+            Til Google AI TTS. Prøv fx Achird eller Sulafat. Gem og brug Lydprøve for at høre forskellen.
+            Standard beholder tjenestens egen stemme. Andre taletjenester bruger altid deres egen stemme.
+          default: standard
+          selector:
+            select:
+              mode: dropdown
+              options:
+                - label: Standard – behold den nuværende stemme
+                  value: standard
+                - label: Achird – venlig
+                  value: achird
+                - label: Sulafat – varm
+                  value: sulafat
+                - label: Vindemiatrix – blid
+                  value: vindemiatrix
+                - label: Achernar – blød
+                  value: achernar
+                - label: Puck – munter
+                  value: puck
+                - label: Leda – ungdommelig
+                  value: leda
+                - label: Zephyr – lys
+                  value: zephyr
+                - label: Aoede – let og luftig
+                  value: aoede
+                - label: Algenib – ru
+                  value: algenib
+                - label: Algieba – rund og flydende
+                  value: algieba
+                - label: Alnilam – bestemt
+                  value: alnilam
+                - label: Autonoe – lys
+                  value: autonoe
+                - label: Callirrhoe – afslappet
+                  value: callirrhoe
+                - label: Charon – fortællende
+                  value: charon
+                - label: Despina – rund og flydende
+                  value: despina
+                - label: Enceladus – luftig
+                  value: enceladus
+                - label: Erinome – klar
+                  value: erinome
+                - label: Fenrir – begejstret
+                  value: fenrir
+                - label: Gacrux – moden
+                  value: gacrux
+                - label: Iapetus – klar
+                  value: iapetus
+                - label: Kore – bestemt
+                  value: kore
+                - label: Laomedeia – munter
+                  value: laomedeia
+                - label: Orus – bestemt
+                  value: orus
+                - label: Pulcherrima – fremtrædende
+                  value: pulcherrima
+                - label: Rasalgethi – forklarende
+                  value: rasalgethi
+                - label: Sadachbia – livlig
+                  value: sadachbia
+                - label: Sadaltager – vidende
+                  value: sadaltager
+                - label: Schedar – jævn
+                  value: schedar
+                - label: Umbriel – afslappet
+                  value: umbriel
+                - label: Zubenelgenubi – uformel
+                  value: zubenelgenubi
         knapleg:
           name: Hvad skal startknappen og Kør handlinger gøre?
           description: Vælg Lydprøve for at høre samme sætning uden lys. Vælg derefter din normale leg igen.
@@ -301,7 +373,7 @@ blueprint:
       name: Flere indstillinger
       icon: mdi:tune
       collapsed: true
-      description: Kun hvis du vil bruge egne knapper, ændre stemmen eller tilføje flere betingelser.
+      description: Kun hvis du vil bruge egne knapper, ændre sprog og lydstyrke eller tilføje flere betingelser.
       input:
         genoptag_adaptiv:
           name: Genoptag Adaptive Lighting
@@ -429,6 +501,7 @@ variables:
   talevalg: !input talevalg
   hoejttaler: !input hoejttaler
   stemme: !input stemme
+  stemmevalg: !input stemmevalg
   sprog: !input sprog
   lydloft: !input lydloft
   fast_lydstyrke: !input fast_lydstyrke
@@ -716,7 +789,7 @@ actions:
           - stop: Legen mangler et spor eller en besked.
       - conditions: "{{ leg != 'lys' and (not tale_ok or not hoejttaler or not stemme) }}"
         sequence:
-          - stop: Vælg en højttaler og en stemme, og tillad tale ved denne start.
+          - stop: Vælg en højttaler og en taletjeneste, og tillad tale ved denne start.
 
   - alias: Kør løjerne efter hinanden
     repeat:
@@ -985,7 +1058,13 @@ actions:
               entity_id: "{{ stemme }}"
             data: >-
               {% set tale = dict(media_player_entity_id=hoejttaler, message=besked) %}
-              {{ dict(tale, language=sprog | trim) if sprog | trim else tale }}
+              {% set kode = sprog | trim %}
+              {% if stemmevalg and stemmevalg != 'standard' and
+                    (stemme == 'tts.google_ai_tts' or stemme in integration_entities('google_generative_ai_conversation')) %}
+                {% set tale = dict(tale, options=dict(voice=stemmevalg)) %}
+                {% if kode == 'da' %}{% set kode = 'da-DK' %}{% endif %}
+              {% endif %}
+              {{ dict(tale, language=kode) if kode else tale }}
           - wait_template: "{{ is_state(hoejttaler, 'playing') }}"
             timeout: "00:00:15"
             continue_on_timeout: true
